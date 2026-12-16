@@ -1,0 +1,27 @@
+import { CROP_ORDER } from '../data/crops';
+import { GameState } from '../state/GameState';
+import { isRipe } from './farm';
+
+/** Up to three gentle suggestions, in the order they are most useful. Never deadlines. */
+export function goals(s: GameState): string[] {
+  const plots = Object.values(s.plots);
+  const tilled = plots.filter((p) => p.tilled);
+  const planted = plots.filter((p) => p.crop);
+  const thirsty = planted.filter((p) => !p.watered && !isRipe(p));
+  const ripe = planted.filter(isRipe);
+  const emptySoil = tilled.filter((p) => !p.crop);
+  const seeds = CROP_ORDER.reduce((n, c) => n + s.seeds[c], 0);
+  const produce = CROP_ORDER.reduce((n, c) => n + s.produce[c], 0);
+
+  const out: string[] = [];
+  if (!s.pettedApolloToday) out.push('Say good morning to Apollo');
+  if (ripe.length) out.push(`Harvest your ripe crops (${ripe.length})`);
+  if (produce) out.push('Put your harvest in the shipping crate');
+  if (thirsty.length) out.push(`Water your crops (${thirsty.length} thirsty)`);
+  if (seeds > 0 && emptySoil.length === 0) out.push('Till some soil in the field');
+  if (seeds > 0 && emptySoil.length > 0) out.push('Plant seeds in your tilled soil');
+  if (seeds === 0 && planted.length === 0) out.push('Buy seeds at the seed stand');
+  const farmGoals = out.filter((g) => !g.includes('Apollo')).length;
+  if (farmGoals === 0) out.push('All done! Go to bed whenever you like');
+  return out.slice(0, 3);
+}

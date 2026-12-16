@@ -1,0 +1,24 @@
+import { CropId } from './data/crops';
+
+export interface DialogOption {
+  label: string;
+  /** Keyboard shortcut shown on the button, e.g. "1" or "Y". */
+  key: string;
+  onPick?: () => void;
+}
+
+export interface DialogSpec {
+  title: string;
+  body: string;
+  options: DialogOption[];
+}
+
+/** Events shared between the world scene and the interface scene. */
+export const EV = {
+  changed: 'state-changed',
+  toast: 'toast',
+  dialog: 'dialog',
+  selectSeed: 'select-seed',
+} as const;
+
+export type SelectSeed = (id: CropId) => void;
