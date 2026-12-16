@@ -1,6 +1,7 @@
 import { CROP_ORDER } from '../data/crops';
 import { GameState } from '../state/GameState';
 import { isRipe } from './farm';
+import { whereText } from '../data/people';
 
 /** Up to three gentle suggestions, in the order they are most useful. Never deadlines. */
 export function goals(s: GameState): string[] {
@@ -24,5 +25,15 @@ export function goals(s: GameState): string[] {
   if (seeds === 0 && planted.length === 0) out.push('Buy seeds from Rosa at the village shop');
   const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain')).length;
   if (farmGoals === 0) out.push('All done! Go to bed whenever you like');
-  return out.slice(0, 3);
+  const social = socialGoal(s);
+  return social ? [...out.slice(0, 2), social] : out.slice(0, 3);
+}
+
+/** One friendly nudge from day 2, when Bram is home. */
+function socialGoal(s: GameState): string | undefined {
+  if (s.day < 2) return undefined;
+  if (!s.friends.bram?.met)
+    return `Meet Bram ${whereText('bram', s.day, s.weather)}`;
+  const talkedToday = Object.values(s.friends).some((f) => f.talkedDay === s.day);
+  return talkedToday ? undefined : 'Say hello to a neighbour';
 }

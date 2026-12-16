@@ -23,6 +23,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('player', A + 'player_walk.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('player_idle', A + 'player_idle.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('rosa', A + 'rosa_idle.png', { frameWidth: 64, frameHeight: 64 });
+    for (const n of ['bram', 'ivy', 'tobias']) this.load.spritesheet(`${n}_idle`, A + `${n}_idle.png`, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('fence', A + 'fence.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('apollo', A + 'apollo.png', { frameWidth: 32, frameHeight: 32 });
     this.load.image('terrain', A + 'terrain.png');
@@ -123,6 +124,12 @@ export class BootScene extends Phaser.Scene {
       this.anims.create({ key: `can-${dir}`, frames: this.anims.generateFrameNumbers('player_can', { frames: [1, 4, 5, 5, 5, 4, 1].map((f) => row * 8 + f) }), frameRate: 11 });
     });
     this.anims.create({ key: 'rosa-idle', frames: this.anims.generateFrameNumbers('rosa', { start: 4, end: 5 }), frameRate: 1.2, repeat: -1 });
+    // Villagers standing and breathing, facing each way (idle rows: up, left, down, right)
+    for (const n of ['bram', 'ivy', 'tobias', 'rosa']) {
+      const key = n === 'rosa' ? 'rosa' : `${n}_idle`;
+      ['up', 'left', 'down', 'right'].forEach((dir, row) =>
+        this.anims.create({ key: `npc-${n}-${dir}`, frames: this.anims.generateFrameNumbers(key, { start: row * 2, end: row * 2 + 1 }), frameRate: 1.2 + (n.length % 3) * 0.15, repeat: -1 }));
+    }
     // Apollo rows: right, up, down, left. Column 3 is lying down (rows 0 and 3) or sitting (row 2).
     ['right', 'up', 'down', 'left'].forEach((dir, row) => {
       this.anims.create({ key: `dog-${dir}`, frames: this.anims.generateFrameNumbers('apollo', { frames: [row * 4, row * 4 + 1, row * 4 + 2, row * 4 + 1] }), frameRate: 9, repeat: -1 });

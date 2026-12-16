@@ -9,7 +9,9 @@ import { dateLabel } from '../systems/calendar';
 import { FarmAction, Held, MorningReport, TOOLS, actionFor, apply, buySeeds, getPlot, isRipe, shipAll, sleep, whyNot } from '../systems/farm';
 import { goals } from '../systems/journal';
 import { lpcPiece, lpcQuads } from '../world/autotile';
-import { APOLLO_HOME, ROSA } from '../world/interiors';
+import { APOLLO_HOME } from '../world/interiors';
+import { NpcId, PEOPLE, PEOPLE_ORDER } from '../data/people';
+import { MAX_HEARTS, canGift, cropName, friend, giveGift, hearts, talk } from '../systems/people';
 import { getMap } from '../world/maps';
 import { Face, Hotspot, MapDef, Rect } from '../world/types';
 import { addFireflies, addGlow, addMood, addRain } from './fx';
@@ -27,12 +29,6 @@ const PET_LINES = [
   'Apollo gives you a happy little woof.',
   'Apollo rolls over for a belly rub.',
   'Apollo nudges your hand for more pats.',
-];
-const ROSA_LINES = [
-  '"Seeds are fresh this morning, dear."',
-  '"Pumpkins love patience. And a little rain."',
-  '"Give that lovely Apollo a scratch behind the ears for me."',
-  '"Rainy days are for tea and planning, I always say."',
 ];
 
 export interface WorldData {
@@ -57,6 +53,7 @@ export class WorldScene extends Phaser.Scene {
   private map!: MapDef;
   private player!: Phaser.Physics.Arcade.Sprite;
   private apollo?: Phaser.GameObjects.Sprite;
+  private npcs: Array<{ id: NpcId; sprite: Phaser.GameObjects.Sprite; x: number; y: number; face: Face }> = [];
   private soil = new Map<string, Phaser.GameObjects.Image[]>();
   private crops = new Map<string, Phaser.GameObjects.Image>();
   private highlight!: Phaser.GameObjects.Graphics;
@@ -132,7 +129,7 @@ export class WorldScene extends Phaser.Scene {
     this.apollo = this.map.id === 'home'
       ? this.add.sprite(APOLLO_HOME.x, APOLLO_HOME.y, 'apollo', 15).setOrigin(0.5, 0.85).setDepth(APOLLO_HOME.y)
       : undefined;
-    if (this.map.id === 'shop') this.add.sprite(ROSA.x, ROSA.y - FEET, 'rosa', 4).play('rosa-idle').setDepth(ROSA.y);
+    this.spawnPeople();
 
     this.highlight = this.add.graphics().setDepth(7000);
     this.setupCamera();
@@ -391,9 +388,94 @@ export class WorldScene extends Phaser.Scene {
     this.player.setDepth(this.feet().y);
     this.fadeCanopies();
     this.updateApollo();
+    this.updatePeople();
     this.updateCursor();
     this.checkDoors();
     this.updateAudio();
+  }
+
+  // ---------- villagers ----------
+
+  /** Everyone whose spot today is on this map. They stand, breathe and turn to look at her. */
+  private spawnPeople() {
+    this.npcs = [];
+    const walls = this.physics.add.staticGroup();
+    for (const id of PEOPLE_ORDER) {
+      const spot = PEOPLE[id].where(this.state.day, this.state.weather);
+      if (!spot || spot.map !== this.map.id) continue;
+      const sprite = this.add.sprite(spot.x, spot.y - FEET, id === 'rosa' ? 'rosa' : `${id}_idle`).setDepth(spot.y);
+      sprite.play(`npc-${id}-${spot.face}`);
+      this.npcs.push({ id, sprite, x: spot.x, y: spot.y, face: spot.face });
+      if (id !== 'rosa') walls.add(this.add.zone(spot.x, spot.y - 4, 22, 10));
+    }
+    walls.refresh();
+    this.physics.add.collider(this.player, walls);
+  }
+
+  private updatePeople() {
+    const f = this.feet();
+    for (const n of this.npcs) {
+      const dx = f.x - n.x, dy = f.y - n.y;
+      const face: Face = Math.hypot(dx, dy) > 70 ? n.face : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+      n.sprite.play(`npc-${n.id}-${face}`, true);
+    }
+  }
+
+  private npcAt(x: number, y: number) {
+    return this.npcs.find((n) => n.id !== 'rosa' && x > n.x - 20 && x < n.x + 20 && y > n.y - 54 && y < n.y + 14);
+  }
+
+  private heartRow(id: NpcId) {
+    const h = hearts(this.state, id);
+    return `${'\u2665'.repeat(h)}${'\u2661'.repeat(MAX_HEARTS - h)}`;
+  }
+
+  private talkTo(id: NpcId) {
+    const p = PEOPLE[id];
+    const r = talk(this.state, id);
+    this.changed();
+    const chat = () => this.dialog({
+      title: p.name,
+      body: `"${r.lines.join(' ')}"\n\n${this.heartRow(id)}`,
+      options: [...this.giftOptions(id), { label: 'Goodbye', key: 'ESC' }],
+    });
+    if (!r.scene) return chat();
+    const pages = r.scene.pages;
+    const show = (i: number) => this.dialog({
+      title: r.scene!.title,
+      body: pages[i],
+      options: [{ label: 'Next', key: 'E', onPick: () => this.time.delayedCall(180, () => (i < pages.length - 1 ? show(i + 1) : chat())) }],
+    });
+    show(0);
+  }
+
+  /** "Give a pumpkin" and so on, for whatever is in her basket. One gift a day per person. */
+  private giftOptions(id: NpcId) {
+    if (!canGift(this.state, id)) return [];
+    return CROP_ORDER.filter((c) => this.state.produce[c] > 0).map((c, i) => ({
+      label: `Give ${PEOPLE[id].name} a ${cropName(c)} (you have ${this.state.produce[c]})`,
+      key: String(i + 1),
+      onPick: () => {
+        const g = giveGift(this.state, id, c);
+        if (!g) return;
+        Audio.get(this.game).sfx('plant', 0.6);
+        this.changed();
+        this.time.delayedCall(180, () => this.dialog({
+          title: PEOPLE[id].name,
+          body: `"${g.line}"\n\n${this.heartRow(id)}`,
+          options: [{ label: 'Goodbye', key: 'E' }],
+        }));
+      },
+    }));
+  }
+
+  private peoplePage() {
+    const lines = PEOPLE_ORDER.map((id) => {
+      const p = PEOPLE[id], f = friend(this.state, id);
+      if (!f.met) return `${p.name}: not met yet.`;
+      return `${p.name}  ${this.heartRow(id)}\n   ${p.about}${f.talkedDay === this.state.day ? '  (talked today)' : ''}`;
+    });
+    this.dialog({ title: 'People', body: lines.join('\n'), options: [{ label: 'Close', key: 'E' }] });
   }
 
   /** Apollo dozes by the fire and sits up when she comes close. */
@@ -459,6 +541,8 @@ export class WorldScene extends Phaser.Scene {
     if (only !== 'field') {
       if (dog && Math.hypot(x - dog.x, y - (dog.y - 6)) < 30)
         return { rect: { x: dog.x - 18, y: dog.y - 26, w: 36, h: 30 }, label: 'Pet Apollo', ready: true, near, colour: CREAM, use: () => this.petApollo() };
+      const n = this.npcAt(x, y);
+      if (n) return { rect: { x: n.x - 16, y: n.y - 50, w: 32, h: 56 }, label: `Talk to ${PEOPLE[n.id].name}`, ready: true, near, colour: CREAM, use: () => this.talkTo(n.id) };
       const hs = this.hotspotAt(x, y);
       if (hs && HOTSPOT_LABEL[hs.kind]) return { rect: hs.rect, label: HOTSPOT_LABEL[hs.kind]!, ready: true, near, colour: CREAM, use: () => this.useHotspot(hs) };
     }
@@ -550,6 +634,8 @@ export class WorldScene extends Phaser.Scene {
       case 'shop': return this.openShop();
       case 'sleep': return this.askSleep();
       case 'note': {
+        if (h.id === 'cottage-door' && this.state.day > 1)
+          return this.toast("Bram's workshop. Sawdust and the smell of pine drift from the door.");
         const lines = this.state.weather === 'rain' && h.rainLines ? h.rainLines : h.lines ?? [];
         return this.toast(lines.join(' '));
       }
@@ -660,8 +746,13 @@ export class WorldScene extends Phaser.Scene {
       const c = CROPS[id];
       return `${c.name}: ripe after ${c.days} watered days, sells for ${c.sellPrice}g`;
     });
-    const hello = greet ? ROSA_LINES[(this.state.day + this.state.stats.shipped) % ROSA_LINES.length] : '"Anything else, dear?"';
-    this.dialog({ title: 'Rosa', body: `${hello}\n\nYou have ${this.state.gold}g.\n${lines.join('\n')}`, options: [...options, { label: 'Goodbye', key: 'ESC' }] });
+    let hello = '"Anything else, dear?"';
+    if (greet) {
+      const r = talk(this.state, 'rosa');
+      hello = `"${r.lines.join(' ')}"  ${this.heartRow('rosa')}`;
+    }
+    const gifts = this.giftOptions('rosa').map((g, i) => ({ ...g, key: String(options.length + i + 1) }));
+    this.dialog({ title: 'Rosa', body: `${hello}\n\nYou have ${this.state.gold}g.\n${lines.join('\n')}`, options: [...options, ...gifts, { label: 'Goodbye', key: 'ESC' }] });
   }
 
   private askSleep() {
@@ -691,6 +782,7 @@ export class WorldScene extends Phaser.Scene {
       report.income ? `Your shipment earned ${report.income}g.` : '',
       report.grew ? `${report.grew} of your crops grew overnight.` : '',
       report.ripe ? `${report.ripe} crops are ripe and ready to harvest.` : '',
+      this.state.day === 2 ? 'Smoke is rising from the cottage east of the square. Someone has come home.' : '',
       '', 'Ideas for today:', ...this.ideas(),
     ].filter((l, i, a) => l || a[i + 1] === 'Ideas for today:');
     this.dialog({ title: `Good morning! ${dateLabel(this.state.day)}`, body: lines.join('\n'), options: [{ label: 'Start the day', key: 'E' }] });
@@ -717,6 +809,8 @@ export class WorldScene extends Phaser.Scene {
         'Wet soil looks dark. A blue drop means a crop still needs water today.',
         'Hold the mouse and drag across the field to work a whole row.',
         'Rosa sells seeds in the village. Your bed ends the day.',
+        'Neighbours: walk up and press E to chat. Give them crops as gifts to grow your friendship.',
+        'Esc, then People, shows everyone you have met and their hearts.',
         'Esc opens the menu to save, load or go back to the title screen.',
         'Music: press M to turn sound on or off.',
         '',
@@ -736,12 +830,13 @@ export class WorldScene extends Phaser.Scene {
       title: 'Menu',
       body: `Save slot ${slot}: ${dateLabel(this.state.day)}, ${this.state.gold}g.\nYour farm also saves itself as you play and every night when you sleep.`,
       options: [
-        { label: 'Save game', key: '1', onPick: () => { this.persist(); this.toast(`Saved to slot ${slot}.`); } },
-        { label: 'Load game', key: '2', onPick: () => this.time.delayedCall(200, () => this.loadMenu()) },
-        { label: muted ? 'Turn sound on' : 'Turn sound off', key: '3', onPick: () => Audio.get(this.game).toggleMute() },
-        { label: 'How to play', key: '4', onPick: () => this.time.delayedCall(200, () => this.howToPlay()) },
-        { label: 'Credits', key: '5', onPick: () => this.time.delayedCall(200, () => this.credits()) },
-        { label: 'Save and go to the title screen', key: '6', onPick: () => this.toTitle() },
+        { label: 'People', key: '1', onPick: () => this.time.delayedCall(200, () => this.peoplePage()) },
+        { label: 'Save game', key: '2', onPick: () => { this.persist(); this.toast(`Saved to slot ${slot}.`); } },
+        { label: 'Load game', key: '3', onPick: () => this.time.delayedCall(200, () => this.loadMenu()) },
+        { label: muted ? 'Turn sound on' : 'Turn sound off', key: '4', onPick: () => Audio.get(this.game).toggleMute() },
+        { label: 'How to play', key: '5', onPick: () => this.time.delayedCall(200, () => this.howToPlay()) },
+        { label: 'Credits', key: '6', onPick: () => this.time.delayedCall(200, () => this.credits()) },
+        { label: 'Save and go to the title screen', key: '7', onPick: () => this.toTitle() },
         { label: 'Back to the game', key: 'ESC' },
       ],
     });

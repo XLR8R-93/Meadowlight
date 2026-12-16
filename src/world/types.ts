@@ -33,6 +33,8 @@ export interface Hotspot {
   lines?: string[];
   /** A second set of lines for rainy days. */
   rainLines?: string[];
+  /** For hotspots whose words change with the story. */
+  id?: string;
 }
 
 export interface MapDef {

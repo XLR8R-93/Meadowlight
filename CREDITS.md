@@ -76,3 +76,10 @@ Licences: CC-BY-SA 3.0, GPL 3.0, OGA-BY 3.0, CC-BY 3.0 and CC0 (each layer under
   - https://opengameart.org/content/lpc-teen-unisex-base-clothes
 
 Each original page lists every contributor in full. Where a licence is CC-BY-SA, our modified versions of those images are shared under the same licence.
+
+## Villagers (Bram, Ivy and Tobias)
+Also built from the Universal LPC Spritesheet Character Generator: male and female bodies and heads, long-sleeve shirts, blouse, half and full aprons, pants, boots, beards and hair (messy, parted, large curls).
+
+Extra authors for these layers: Manuel Riecke (MrBeast), Joe White, Skorpio, Lanea Zimmerman (Sharm), Carlo Enrico Victoria (Nemisys), Nila122, ElizaWy, JaidynReiman, bluecarrot16, Johannes Sjölund (wulax), Stephen Challener (Redshrike), Matthew Krohn (makrohn).
+Licences: CC-BY-SA 3.0, GPL 3.0, OGA-BY 3.0, CC-BY 3.0 (each layer under one or more of these).
+Sources: http://opengameart.org/content/lpc-clothing-updates, https://opengameart.org/content/lpc-aprons, http://opengameart.org/content/lpc-revised-character-basics, https://opengameart.org/content/lpc-medieval-fantasy-character-sprites, https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles

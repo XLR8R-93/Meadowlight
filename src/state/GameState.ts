@@ -7,10 +7,21 @@ export interface Plot {
 }
 
 export type Weather = 'clear' | 'rain';
+
+/** How she gets on with one villager. Room to grow: dating, engagement and marriage come later. */
+export interface Friend {
+  points: number;
+  /** Day numbers, so each counts once per day. */
+  talkedDay: number;
+  giftedDay: number;
+  met: boolean;
+  /** Heart scenes already seen. */
+  scenes: string[];
+}
 export type MapId = 'outdoors' | 'home' | 'shop';
 
 export interface GameState {
-  version: 2;
+  version: 3;
   day: number;
   gold: number;
   /** Paid out the next morning, like a shipping bin. */
@@ -21,6 +32,10 @@ export interface GameState {
   weather: Weather;
   location: { map: MapId; x: number; y: number };
   pettedApolloToday: boolean;
+  /** Keyed by villager id. */
+  friends: Record<string, Friend>;
+  /** Married life is a later milestone; kept open for a spouse and, one day, children. */
+  family: { spouse?: string; children: string[] };
   lastSavedAt: number;
   stats: { harvested: number; shipped: number; daysPlayed: number };
 }
@@ -37,7 +52,7 @@ export function newGame(now = Date.now()): GameState {
   const seeds = zeroCrops();
   seeds.turnip = 6;
   return {
-    version: 2,
+    version: 3,
     day: 1,
     gold: 100,
     pendingIncome: 0,
@@ -47,6 +62,8 @@ export function newGame(now = Date.now()): GameState {
     weather: 'clear',
     location: { ...HOME_SPAWN },
     pettedApolloToday: false,
+    friends: {},
+    family: { children: [] },
     lastSavedAt: now,
     stats: { harvested: 0, shipped: 0, daysPlayed: 0 },
   };
@@ -81,7 +98,7 @@ function migrateV1(data: Record<string, unknown>): Partial<GameState> {
   }
   return {
     ...(data as Partial<GameState>),
-    version: 2,
+    version: 2 as unknown as 3,
     seeds: seeds as Record<CropId, number>,
     produce: rename(data.produce) as Record<CropId, number>,
     plots: {},
@@ -97,7 +114,8 @@ export function load(store: Storage, key: string): GameState | null {
   try {
     let data = JSON.parse(raw) as Partial<GameState> & Record<string, unknown>;
     if ((data.version as number) === 1) data = migrateV1(data) as typeof data;
-    if (data.version !== 2) return null;
+    if ((data.version as number) === 2) data = { ...data, version: 3 } as typeof data; // v2 -> v3 only adds friends and family
+    if (data.version !== 3) return null;
     const base = newGame();
     return {
       ...base,
@@ -107,6 +125,8 @@ export function load(store: Storage, key: string): GameState | null {
       stats: { ...base.stats, ...data.stats },
       plots: data.plots ?? {},
       location: data.location ?? base.location,
+      friends: data.friends ?? {},
+      family: { ...base.family, ...data.family },
     } as GameState;
   } catch {
     return null;

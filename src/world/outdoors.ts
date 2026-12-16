@@ -93,7 +93,7 @@ export function buildOutdoors(): MapDef {
   hotspots.push(
     { kind: 'door', auto: true, rect: home.door, target: { map: 'home', x: 144, y: 226, face: 'up' } },
     { kind: 'door', auto: true, rect: shop.door, target: { map: 'shop', x: 144, y: 226, face: 'up' } },
-    { kind: 'note', rect: { ...cottage.door, y: cottage.door.y - 6, h: 30 }, lines: ['The door is locked. A note is pinned to it:', '"Out gathering wood. Back soon. - B."'] },
+    { kind: 'note', id: 'cottage-door', rect: { ...cottage.door, y: cottage.door.y - 6, h: 30 }, lines: ['The door is locked. A note is pinned to it:', '"Out gathering wood. Back soon. - B."'] },
   );
 
   // The farm
@@ -107,6 +107,8 @@ export function buildOutdoors(): MapDef {
   add(prop('village', 'woodpile', 168, 232));
   add(prop('village', 'scarecrow', 800, 300), ["Your scarecrow's hat has seen better days. The crows don't seem to mind."]);
   add(prop('village', 'haybale', 804, 470));
+  // Bram's yard: a stump he works at, beside his woodpile
+  add(prop('village', 'woodpile', 1500, 372), ['Neatly stacked oak and pine, sorted by some system only Bram understands.']);
   addFence(props, solids);
   add(prop('village', 'sign_board', 11 * T + 6, 11 * T - 4), ['Your field. Till, plant and water anything inside the fence.', 'Crops grow a little every night.']);
   add(prop('decor', 'sunflower', 120, 300, { solid: undefined }));
