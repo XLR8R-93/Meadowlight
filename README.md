@@ -4,7 +4,18 @@ A cosy, pressure-free farming and village life game that runs in the browser. No
 
 ![Meadowlight prototype](docs/screenshot.png)
 
-## Playing it on Windows
+## Installing it on Windows (easiest)
+
+Every time the game is updated, GitHub builds a Windows version automatically.
+
+1. On GitHub, open the **Actions** tab and click the latest green **Windows app** run.
+2. Scroll to **Artifacts** and download **Meadowlight-Windows**. Unzip it.
+3. Double-click **Meadowlight-…-Setup.exe** to install it (it adds a desktop shortcut), or run the **portable** .exe directly without installing.
+4. Windows may show "Windows protected your PC" because the app isn't signed by a big company. Click **More info**, then **Run anyway**.
+
+Press F11 in the game window for full screen. Saves live on the computer and are kept when you install an update.
+
+## Running it from the source code (for tinkering)
 
 You only need to do steps 1 and 2 once.
 
