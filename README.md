@@ -22,7 +22,7 @@ To stop the game, close the command window. Progress is saved in the browser aut
 | --- | --- | --- |
 | Walk | WASD or arrow keys | |
 | Use what is in front of her | E or Space | Click it (when close enough) |
-| Pick a tool | 1 hoe, 2 watering can, 3 to 5 seeds; Q or Tab to cycle | Click the tool bar, or the mouse wheel |
+| Pick a tool | 1 hoe, 2 watering can, 3 and up seed bags (this season's first); Q or Tab to cycle | Click the tool bar, or the mouse wheel |
 | Till, plant, water | Hoe, then seeds, then watering can | Hold and drag to work a whole row |
 | Harvest | Use a ripe crop with anything in hand | Click it |
 | Go inside or outside | Walk into a door | |

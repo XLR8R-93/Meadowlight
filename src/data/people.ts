@@ -1,6 +1,7 @@
 import type { CropId } from './crops';
 import type { Face } from '../world/types';
 import type { MapId, Weather } from '../state/GameState';
+import { festivalOn } from '../systems/calendar';
 
 export type NpcId = 'bram' | 'ivy' | 'tobias' | 'rosa';
 
@@ -58,8 +59,8 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     about: 'Woodworker. Lives in the cottage east of the square.',
     suitor: true,
     sprite: 'bram',
-    loves: ['pumpkin'],
-    likes: ['carrot'],
+    loves: ['pumpkin', 'corn'],
+    likes: ['carrot', 'squash', 'leek'],
     where: (day, weather) => (day === 1 ? null : weather === 'rain' ? SHOP_RIGHT : day % 3 === 0 ? OAK_CLEARING : BRAM_YARD),
     chats: [
       [
@@ -111,8 +112,8 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     about: 'Grows and sells flowers. Knows everyone in the village.',
     suitor: false,
     sprite: 'ivy',
-    loves: ['carrot'],
-    likes: ['turnip'],
+    loves: ['carrot', 'melon'],
+    likes: ['turnip', 'radish', 'tomato'],
     where: (day, weather) => (weather === 'rain' ? SHOP_LEFT : day % 2 === 0 ? MEADOW_FLOWERS : FOUNTAIN),
     chats: [
       ["Hi! I'm Ivy. I do the flowers around here. Welcome to Meadowlight!", 'If you ever need gossip, I have plenty. Mostly about Bram.', 'The daisies by the fountain open earliest. I check on them every morning.'],
@@ -129,8 +130,8 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     about: 'Retired fisherman. Can usually be found by the pond.',
     suitor: false,
     sprite: 'tobias',
-    loves: ['turnip'],
-    likes: ['pumpkin'],
+    loves: ['turnip', 'parsnip'],
+    likes: ['pumpkin', 'beet', 'cabbage'],
     where: () => POND_EDGE,
     chats: [
       ['Hm? Oh, hello. Tobias. Mind the reeds, they are shy.', "I don't fish any more. I just sit where the fish used to tease me.", 'The pond is quiet today. Good. Quiet is good.'],
@@ -147,8 +148,8 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     about: 'Runs the general store. Sells seeds, gives advice.',
     suitor: false,
     sprite: 'rosa',
-    loves: ['pumpkin'],
-    likes: ['turnip', 'carrot'],
+    loves: ['pumpkin', 'tomato'],
+    likes: ['turnip', 'carrot', 'cabbage'],
     where: () => ({ map: 'shop', x: 128, y: 122, face: 'down' }),
     chats: [
       ['Seeds are fresh this morning, dear.', 'Pumpkins love patience. And a little rain.'],
@@ -161,12 +162,26 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
   },
 };
 
+/** On festival days everyone gathers around the fountain. */
+const FESTIVAL_SPOTS: Record<NpcId, Spot> = {
+  ivy: { map: 'outdoors', x: 1262, y: 470, face: 'right' },
+  rosa: { map: 'outdoors', x: 1290, y: 528, face: 'up' },
+  tobias: { map: 'outdoors', x: 1360, y: 528, face: 'up' },
+  bram: { map: 'outdoors', x: 1392, y: 476, face: 'left' },
+};
+
+/** Where someone is today: their usual routine, or the square on a festival day. */
+export function spotFor(id: NpcId, day: number, weather: Weather): Spot | null {
+  return festivalOn(day) ? FESTIVAL_SPOTS[id] : PEOPLE[id].where(day, weather);
+}
+
 export const PEOPLE_ORDER: NpcId[] = ['bram', 'ivy', 'tobias', 'rosa'];
 
 /** Where to look for someone today, in words for the journal. */
 export function whereText(id: NpcId, day: number, weather: Weather): string {
-  const spot = PEOPLE[id].where(day, weather);
+  const spot = spotFor(id, day, weather);
   if (!spot) return 'away';
+  if (festivalOn(day)) return 'at the festival in the square';
   if (spot === OAK_CLEARING) return 'by the old oak';
   if (spot === BRAM_YARD) return 'at the east cottage';
   if (spot.map === 'shop') return "in Rosa's shop";

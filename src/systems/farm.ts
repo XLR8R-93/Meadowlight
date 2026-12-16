@@ -1,4 +1,5 @@
-import { CROPS, CROP_ORDER, CropId } from '../data/crops';
+import { CROPS, CROP_ORDER, CropId, seasonCrops } from '../data/crops';
+import { festivalOn, seasonOf, Season } from './calendar';
 import { RAIN_CHANCE } from '../config';
 import { GameState, Plot, Weather, plotKey } from '../state/GameState';
 
@@ -8,6 +9,16 @@ export type FarmAction = 'till' | 'plant' | 'water' | 'harvest' | 'none';
 export type Held = 'hoe' | 'can' | CropId;
 export const TOOLS: Held[] = ['hoe', 'can'];
 export const isSeed = (h: Held): h is CropId => h !== 'hoe' && h !== 'can';
+
+/** The tool bar: both tools, this season's seeds, then any other seeds she still has. */
+export function heldOrder(s: GameState): Held[] {
+  const season = seasonCrops(seasonOf(s.day));
+  const others = CROP_ORDER.filter((c) => !season.includes(c) && s.seeds[c] > 0);
+  return [...TOOLS, ...season, ...others];
+}
+
+/** Summer is drier, autumn and winter wetter. In winter the "rain" falls as snow. */
+export const RAIN_BY_SEASON: Record<Season, number> = { Spring: RAIN_CHANCE, Summer: 0.2, Autumn: 0.4, Winter: 0.35 };
 
 export function getPlot(s: GameState, tx: number, ty: number): Plot {
   return s.plots[plotKey(tx, ty)] ?? { tilled: false, watered: false };
@@ -102,6 +113,8 @@ export interface MorningReport {
   grew: number;
   ripe: number;
   weather: Weather;
+  /** Set on the first morning of a new season. */
+  newSeason?: Season;
 }
 
 /** Ends the day. Watered crops grow one step. Nothing ever withers. A rainy morning waters everything. */
@@ -122,9 +135,12 @@ export function sleep(s: GameState, random: () => number = Math.random): Morning
   s.day += 1;
   s.stats.daysPlayed += 1;
   s.pettedApolloToday = false;
-  s.weather = random() < RAIN_CHANCE ? 'rain' : 'clear';
+  const before = seasonOf(s.day - 1);
+  s.weather = random() < RAIN_BY_SEASON[seasonOf(s.day)] ? 'rain' : 'clear';
+  // Festival days are dry, except for a gentle snowfall at the Frost Fair.
+  if (festivalOn(s.day) && seasonOf(s.day) !== 'Winter') s.weather = 'clear';
   if (s.weather === 'rain') {
     for (const p of Object.values(s.plots)) if (p.tilled && !isRipe(p)) p.watered = true;
   }
-  return { income, grew, ripe, weather: s.weather };
+  return { income, grew, ripe, weather: s.weather, newSeason: seasonOf(s.day) !== before ? seasonOf(s.day) : undefined };
 }

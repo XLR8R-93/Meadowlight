@@ -52,7 +52,7 @@ describe('friendship', () => {
     delete old.family;
     m.set('k', JSON.stringify(old));
     const s = load(store, 'k')!;
-    expect(s.version).toBe(3);
+    expect(s.version).toBe(4);
     expect(s.friends).toEqual({});
     expect(s.family.children).toEqual([]);
     save(s, store, 'k');

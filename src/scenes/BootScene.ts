@@ -36,6 +36,8 @@ export class BootScene extends Phaser.Scene {
     this.load.image('house_home', A + 'house_home.png');
     this.load.image('house_shop', A + 'house_shop.png');
     for (const a of ['decor', 'village', 'interior']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
+    // Autumn and winter copies of the trees, same layout as decor.
+    for (const season of ['autumn', 'winter']) this.load.atlas(`decor_${season}`, A + `decor_${season}.png`, A + 'decor.json');
     for (const m of [...MUSIC, ...AMBIENCE]) this.load.audio(m, A + `audio/${m}.mp3`);
     for (const s of SFX) this.load.audio(`sfx-${s}`, A + `audio/sfx/${s}.mp3`);
   }
@@ -71,7 +73,8 @@ export class BootScene extends Phaser.Scene {
     for (const id of CROP_ORDER) {
       const col = CROPS[id].sheetCol;
       rows.forEach((y, st) => crops.add(`${id}-${st}`, 0, col * 32, y, 32, 64));
-      crops.add(`${id}-icon`, 0, col * 32, 352, 32, 32);
+      // Tool bar icon: the ripe plant without most of its soil mound.
+      crops.add(`${id}-icon`, 0, col * 32, 196, 32, 50);
     }
   }
 
@@ -102,6 +105,20 @@ export class BootScene extends Phaser.Scene {
     sc.fillRect(1, 0, 2, 4);
     sc.fillRect(0, 1, 4, 2);
     sp.refresh();
+    // Seasonal drift: a petal, a leaf (both tinted white-ish, then coloured by the emitter) and a snowflake.
+    const pixels = (key: string, rows: string[]) => {
+      const t = this.textures.createCanvas(key, rows[0].length, rows.length)!;
+      const c = t.getContext();
+      rows.forEach((r, y) => [...r].forEach((ch, x) => {
+        if (ch === '.') return;
+        c.fillStyle = ch === 'o' ? 'rgba(255,255,255,0.65)' : '#ffffff';
+        c.fillRect(x, y, 1, 1);
+      }));
+      t.refresh();
+    };
+    pixels('petal', ['.##.', '####', '.##o']);
+    pixels('leaf', ['..##', '.###', '###.', 'o#..']);
+    pixels('snowflake', ['.o.', 'o#o', '.o.']);
     // A little water drop shown over thirsty crops.
     const td = this.textures.createCanvas('thirsty', 7, 9)!;
     const tc = td.getContext();

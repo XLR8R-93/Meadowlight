@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W, ZOOM } from '../config';
 import { Weather } from '../state/GameState';
+import type { Season } from '../systems/calendar';
 import { Glow, MapDef, Rect } from '../world/types';
 
 const LIGHT_DEPTH = 6000;
@@ -11,9 +12,11 @@ const screenRect = () => {
 };
 
 /** Tints the whole view (multiply) so lights placed above it glow. */
-export function addMood(scene: Phaser.Scene, map: MapDef, weather: Weather) {
+const CLEAR_MOOD: Record<Season, number> = { Spring: 0xf4e2c6, Summer: 0xfff0cc, Autumn: 0xf2d6b4, Winter: 0xe8eaf0 };
+
+export function addMood(scene: Phaser.Scene, map: MapDef, weather: Weather, season: Season = 'Spring', override?: number) {
   const r = screenRect();
-  const colour = !map.outdoor ? 0xd9b48a : weather === 'rain' ? 0x7d8aa8 : 0xf4e2c6;
+  const colour = override ?? !map.outdoor ? 0xd9b48a : weather === 'rain' ? (season === 'Winter' ? 0xa8b4cc : 0x7d8aa8) : CLEAR_MOOD[season];
   scene.add.rectangle(r.x - 20, r.y - 20, r.w + 40, r.h + 40, colour).setOrigin(0).setScrollFactor(0)
     .setDepth(5000).setBlendMode(Phaser.BlendModes.MULTIPLY);
 }
@@ -67,4 +70,55 @@ export function addRain(scene: Phaser.Scene) {
     quantity: 3,
     frequency: 14,
   }).setScrollFactor(0).setDepth(LIGHT_DEPTH + 10);
+}
+
+/** Soft snowfall: slow, drifting flakes. */
+export function addSnow(scene: Phaser.Scene) {
+  const r = screenRect();
+  scene.add.particles(0, 0, 'snowflake', {
+    x: { min: r.x - 40, max: r.x + r.w + 40 },
+    y: r.y - 10,
+    lifespan: 5200,
+    speedY: { min: 40, max: 75 },
+    speedX: { min: -22, max: 12 },
+    scale: { min: 0.5, max: 1.1 },
+    alpha: { start: 0.95, end: 0.5 },
+    quantity: 1,
+    frequency: 40,
+  }).setScrollFactor(0).setDepth(LIGHT_DEPTH + 10);
+}
+
+/** A few blossom petals in spring and falling leaves in autumn, drifting across the view. */
+export function addSeasonDrift(scene: Phaser.Scene, season: Season) {
+  const tex = season === 'Spring' ? 'petal' : season === 'Autumn' ? 'leaf' : '';
+  if (!tex) return;
+  const r = screenRect();
+  scene.add.particles(0, 0, tex, {
+    x: { min: r.x, max: r.x + r.w + 80 },
+    y: r.y - 10,
+    lifespan: 7000,
+    speedY: { min: 22, max: 42 },
+    speedX: { min: -38, max: -14 },
+    rotate: { min: 0, max: 360 },
+    tint: season === 'Spring' ? [0xffc8d8, 0xffe0ea, 0xfff0f4] : [0xe0782c, 0xc8501e, 0xe8a040, 0xb86a2a],
+    alpha: { start: 0.95, end: 0.6 },
+    quantity: 1,
+    frequency: season === 'Spring' ? 520 : 360,
+  }).setScrollFactor(0).setDepth(LIGHT_DEPTH + 10);
+}
+
+/** A sagging string of little triangle flags between two points, for festival days. */
+export function addBunting(scene: Phaser.Scene, a: { x: number; y: number }, b: { x: number; y: number }, colours: number[], depth: number) {
+  const g = scene.add.graphics().setDepth(depth);
+  const n = Math.max(4, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 14));
+  const sag = 26;
+  const at = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t + Math.sin(Math.PI * t) * sag });
+  g.lineStyle(1, 0x5a4030, 0.9).beginPath();
+  for (let i = 0; i <= 24; i++) { const p = at(i / 24); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); }
+  g.strokePath();
+  for (let i = 0; i < n; i++) {
+    const p = at((i + 0.5) / n);
+    g.fillStyle(colours[i % colours.length], 1).fillTriangle(p.x - 5, p.y, p.x + 5, p.y, p.x, p.y + 9);
+  }
+  return g;
 }

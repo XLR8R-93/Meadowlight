@@ -1,20 +1,21 @@
 import Phaser from 'phaser';
 import { Audio } from '../audio';
 import { PLAYER_SPEED, REACH_TILES, TILE, WELCOME_BACK_MINUTES, ZOOM } from '../config';
-import { CROPS, CROP_ORDER, cropStage } from '../data/crops';
+import { CROPS, CROP_ORDER, CropId, cropStage, seasonCrops } from '../data/crops';
 import { DialogSpec, EV, Prompt } from '../events';
 import { GameState, HOME_SPAWN, MapId, Storage, browserStorage, load, newGame, plotKey, save } from '../state/GameState';
 import { listSlots, slotKey, slotSummary } from '../state/slots';
-import { dateLabel } from '../systems/calendar';
-import { FarmAction, Held, MorningReport, TOOLS, actionFor, apply, buySeeds, getPlot, isRipe, shipAll, sleep, whyNot } from '../systems/farm';
+import { FESTIVALS, Season, dateLabel, festivalOn, nextFestival, seasonOf } from '../systems/calendar';
+import { canJoin, festivalToday, joinFestival } from '../systems/festivals';
+import { FarmAction, Held, MorningReport, actionFor, heldOrder, apply, buySeeds, getPlot, isRipe, shipAll, sleep, whyNot } from '../systems/farm';
 import { goals } from '../systems/journal';
 import { lpcPiece, lpcQuads } from '../world/autotile';
 import { APOLLO_HOME } from '../world/interiors';
-import { NpcId, PEOPLE, PEOPLE_ORDER } from '../data/people';
+import { NpcId, PEOPLE, PEOPLE_ORDER, spotFor } from '../data/people';
 import { MAX_HEARTS, canGift, cropName, friend, giveGift, hearts, talk } from '../systems/people';
 import { getMap } from '../world/maps';
 import { Face, Hotspot, MapDef, Rect } from '../world/types';
-import { addFireflies, addGlow, addMood, addRain } from './fx';
+import { addBunting, addFireflies, addGlow, addMood, addRain, addSeasonDrift, addSnow } from './fx';
 
 const DIR: Record<Face, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const FEET = 26; // player sprite centre to feet
@@ -42,7 +43,8 @@ export interface WorldData {
 export const TITLE_BACKDROP: WorldData = { title: true, map: 'outdoors', x: 1240, y: 520 };
 
 /** Everything she can hold, in tool bar order (keys 1 to 5). */
-export const HELD_ORDER: Held[] = [...TOOLS, ...CROP_ORDER];
+/** The fountain in the square: where festivals happen. */
+const FESTIVAL_TABLE: Rect = { x: 1276, y: 416, w: 104, h: 112 };
 const inRect = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 let domHooked = false;
@@ -80,6 +82,16 @@ export class WorldScene extends Phaser.Scene {
 
   private get held(): Held {
     return (this.registry.get('held') as Held) ?? 'hoe';
+  }
+
+  private get season(): Season {
+    return seasonOf(this.state.day);
+  }
+
+  /** Autumn leaves and bare winter branches: same layout, another sheet. */
+  private seasonAtlas(atlas: string) {
+    if (atlas !== 'decor' || !this.map.outdoor) return atlas;
+    return this.season === 'Autumn' ? 'decor_autumn' : this.season === 'Winter' ? 'decor_winter' : atlas;
   }
 
   private heldName(h = this.held) {
@@ -186,7 +198,7 @@ export class WorldScene extends Phaser.Scene {
         const k = g[y][x];
         const h = (x * 73856093) ^ (y * 19349663);
         const v = Math.abs(h) % 17;
-        const grass = v === 0 ? `flowers-${v % 3}` : v < 4 ? `grass-${v - 1}-5` : 'grass-1-3';
+        const grass = v === 0 && this.season !== 'Winter' ? `flowers-${v % 3}` : v < 4 ? `grass-${v - 1}-5` : 'grass-1-3';
         const base = this.add.image(x * TILE, y * TILE, 'terrain', grass).setOrigin(0).setDepth(0);
         if (k === 'field') base.setTint(0xe6efd2);
         if (k === 'path') {
@@ -202,10 +214,12 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private drawProps() {
+    const winter = this.map.outdoor && this.season === 'Winter';
     for (const p of this.map.props) {
+      if (winter && p.atlas === 'decor' && /flower/.test(p.frame ?? '')) continue;
       const img = p.atlas === 'house_home' || p.atlas === 'house_shop'
         ? this.add.image(p.x, p.y, p.atlas)
-        : this.add.image(p.x, p.y, p.atlas, p.frame);
+        : this.add.image(p.x, p.y, this.seasonAtlas(p.atlas), p.frame);
       img.setOrigin(0.5, 1).setDepth(p.flat ? 1 : p.depth ?? p.y);
       if (this.map.outdoor && !p.flat && img.height > 90) this.tall.push(img);
       if (p.anim) {
@@ -316,10 +330,20 @@ export class WorldScene extends Phaser.Scene {
 
   private setupAtmosphere() {
     const w = this.state.weather;
-    addMood(this, this.map, w);
+    const fest0 = festivalToday(this.state);
+    // Lantern Night is an evening do: a dusky light so the lanterns shine.
+    addMood(this, this.map, w, this.season, fest0?.id === 'lantern' && this.map.id === 'outdoors' ? 0x9c8cb0 : undefined);
     if (this.map.outdoor) {
-      if (this.map.fireflies) addFireflies(this, this.map.fireflies, w === 'rain' ? 10 : 34);
-      if (w === 'rain') addRain(this);
+      const winter = this.season === 'Winter';
+      // A soft frost over the ground in winter, a warm hint of gold in autumn (under the soil and props).
+      if (winter || this.season === 'Autumn')
+        this.add.rectangle(0, 0, this.map.w * TILE, this.map.h * TILE, winter ? 0xf4f8ff : 0xe0a050)
+          .setOrigin(0).setDepth(0.7).setAlpha(winter ? 0.3 : 0.07);
+      if (this.map.fireflies && !winter) addFireflies(this, this.map.fireflies, w === 'rain' ? 10 : this.season === 'Summer' ? 46 : 34);
+      if (w === 'rain') (winter ? addSnow(this) : addRain(this));
+      else addSeasonDrift(this, this.season);
+      const fest = festivalToday(this.state);
+      if (fest && this.map.id === 'outdoors') this.decorateFestival(fest.id);
     }
   }
 
@@ -327,7 +351,7 @@ export class WorldScene extends Phaser.Scene {
     if (!force && this.time.now < this.musicCheck) return;
     this.musicCheck = this.time.now + 500;
     const a = Audio.get(this.game);
-    const rain = this.state.weather === 'rain';
+    const rain = this.state.weather === 'rain' && this.season !== 'Winter';
     let music = rain ? this.map.music.rain : this.map.music.clear;
     const f = this.feet();
     for (const z of this.map.musicZones ?? []) if (inRect(z.rect, f.x, f.y)) music = z.music;
@@ -342,7 +366,8 @@ export class WorldScene extends Phaser.Scene {
     kb.on('keydown-E', () => this.interact());
     kb.on('keydown-SPACE', () => this.interact());
     if (this.titleMode) return;
-    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'].forEach((k, i) => kb.on(`keydown-${k}`, () => HELD_ORDER[i] && this.selectHeld(HELD_ORDER[i])));
+    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'].forEach((k, i) =>
+      kb.on(`keydown-${k}`, () => { const o = heldOrder(this.state); if (o[i]) this.selectHeld(o[i]); }));
     kb.on('keydown-Q', () => this.cycleHeld(-1));
     kb.on('keydown-TAB', (e: KeyboardEvent) => { e.preventDefault(); this.cycleHeld(1); });
     kb.on('keydown-ESC', () => this.canAct() && this.openMenu());
@@ -401,7 +426,7 @@ export class WorldScene extends Phaser.Scene {
     this.npcs = [];
     const walls = this.physics.add.staticGroup();
     for (const id of PEOPLE_ORDER) {
-      const spot = PEOPLE[id].where(this.state.day, this.state.weather);
+      const spot = spotFor(id, this.state.day, this.state.weather);
       if (!spot || spot.map !== this.map.id) continue;
       const sprite = this.add.sprite(spot.x, spot.y - FEET, id === 'rosa' ? 'rosa' : `${id}_idle`).setDepth(spot.y);
       sprite.play(`npc-${id}-${spot.face}`);
@@ -431,6 +456,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private talkTo(id: NpcId) {
+    if (canJoin(this.state) && this.map.id === 'outdoors') return this.festival();
     const p = PEOPLE[id];
     const r = talk(this.state, id);
     this.changed();
@@ -541,6 +567,9 @@ export class WorldScene extends Phaser.Scene {
     if (only !== 'field') {
       if (dog && Math.hypot(x - dog.x, y - (dog.y - 6)) < 30)
         return { rect: { x: dog.x - 18, y: dog.y - 26, w: 36, h: 30 }, label: 'Pet Apollo', ready: true, near, colour: CREAM, use: () => this.petApollo() };
+      const fest = festivalToday(this.state);
+      if (fest && this.map.id === 'outdoors' && canJoin(this.state) && inRect(FESTIVAL_TABLE, x, y))
+        return { rect: FESTIVAL_TABLE, label: `Join ${fest.name}`, ready: true, near, colour: GOLD, use: () => this.festival() };
       const n = this.npcAt(x, y);
       if (n) return { rect: { x: n.x - 16, y: n.y - 50, w: 32, h: 56 }, label: `Talk to ${PEOPLE[n.id].name}`, ready: true, near, colour: CREAM, use: () => this.talkTo(n.id) };
       const hs = this.hotspotAt(x, y);
@@ -724,8 +753,83 @@ export class WorldScene extends Phaser.Scene {
     this.changed();
   }
 
+  /** Ribbons, lanterns and a long table around the fountain on festival days. */
+  private decorateFestival(id: string) {
+    const left = { x: 1104, y: 432 }, right = { x: 1360, y: 432 }, top = { x: 1152, y: 290 };
+    const colours: Record<string, number[]> = {
+      blossom: [0xf6a8c0, 0xfff2a8, 0xb8e0a8, 0xffffff],
+      lantern: [0xe86a4a, 0xf2b84a, 0x6aa0d8],
+      supper: [0xd8782c, 0xe8b040, 0x9a4a2a],
+      frost: [0xffffff, 0x9ec8e8, 0xd84a4a],
+    };
+    addBunting(this, left, right, colours[id], 480);
+    addBunting(this, top, left, colours[id], 420);
+    const lanterns = id === 'lantern' ? [1140, 1180, 1220, 1270, 1310, 1340] : [1160, 1240, 1320];
+    lanterns.forEach((x, i) => {
+      const t = (x - left.x) / (right.x - left.x);
+      const y = left.y + Math.sin(Math.PI * t) * 26 + 10;
+      this.add.image(x, y, 'village', 'lantern').setOrigin(0.5, 0).setDepth(490).setScale(0.6);
+      addGlow(this, 'lantern', x, y + 10 + (i % 2), this.map, 'clear');
+    });
+    if (id === 'blossom') for (let i = 0; i < 10; i++)
+      this.add.image(1240 + (i % 5) * 40 + (i > 4 ? 18 : 0), 420 + (i > 4 ? 110 : 0), 'decor', ['flower1', 'flower2', 'flower3'][i % 3]).setOrigin(0.5, 1).setDepth(420 + (i > 4 ? 110 : 0));
+    if (id === 'supper') {
+      this.add.image(1226, 528, 'interior', 'long_table').setOrigin(0.5, 1).setDepth(528);
+      (['pumpkin', 'squash', 'beet'] as CropId[]).forEach((c, i) => this.add.image(1204 + i * 22, 512, 'crops', `${c}-icon`).setDepth(529).setScale(0.5));
+    }
+  }
+
+  /** Join today's festival: a short scene, a little friendship with everyone, and a small gift. */
+  private festival(share?: CropId) {
+    const f = festivalToday(this.state);
+    if (!f) return;
+    if (f.id === 'supper' && share === undefined) {
+      const crops = CROP_ORDER.filter((c) => this.state.produce[c] > 0);
+      if (crops.length) {
+        this.dialog({
+          title: f.name,
+          body: 'Everyone is bringing a dish to share. Would you like to add something from your basket?\nSharing is optional; you are welcome either way.',
+          options: [
+            ...crops.slice(0, 5).map((c, i) => ({ label: `Share a ${cropName(c)}`, key: String(i + 1), onPick: () => this.time.delayedCall(180, () => this.festival(c)) })),
+            { label: 'Just come as I am', key: 'E', onPick: () => this.time.delayedCall(180, () => this.festival('' as CropId)) },
+          ],
+        });
+        return;
+      }
+    }
+    const r = joinFestival(this.state, share || undefined);
+    if (!r) return;
+    this.changed();
+    Audio.get(this.game).sfx('coins', 0.4);
+    const show = (i: number) => this.dialog({
+      title: r.title,
+      body: r.pages[i],
+      options: [{ label: i < r.pages.length - 1 ? 'Next' : 'Close', key: 'E', onPick: () => i < r.pages.length - 1 && this.time.delayedCall(180, () => show(i + 1)) }],
+    });
+    show(0);
+  }
+
+  private calendar() {
+    const day = this.state.day;
+    const next = nextFestival(day);
+    const lines = FESTIVALS.map((f) => `${f.season} ${f.day}: ${f.name}. ${f.blurb}`);
+    const seeds = seasonCrops(this.season).map((c) => CROPS[c].name.toLowerCase()).join(', ');
+    this.dialog({
+      title: `Calendar: ${dateLabel(day)}`,
+      body: [
+        next.inDays === 0 ? `Today is ${next.festival.name}!` : `Next festival: ${next.festival.name}, in ${next.inDays} day${next.inDays === 1 ? '' : 's'}.`,
+        `Rosa's seeds this season: ${seeds}.`,
+        'Planted crops keep growing whatever the season.',
+        '',
+        ...lines,
+      ].join('\n'),
+      options: [{ label: 'Close', key: 'E' }],
+    });
+  }
+
   private openShop(greet = true) {
-    const options = CROP_ORDER.map((id, i) => {
+    const stock = seasonCrops(this.season);
+    const options = stock.map((id, i) => {
       const c = CROPS[id];
       const cost = c.seedPrice * 5;
       return {
@@ -742,17 +846,19 @@ export class WorldScene extends Phaser.Scene {
         },
       };
     });
-    const lines = CROP_ORDER.map((id) => {
+    const lines = stock.map((id) => {
       const c = CROPS[id];
       return `${c.name}: ripe after ${c.days} watered days, sells for ${c.sellPrice}g`;
     });
     let hello = '"Anything else, dear?"';
-    if (greet) {
+    const away = spotFor('rosa', this.state.day, this.state.weather)?.map !== 'shop';
+    if (away) hello = 'A note on the counter: "At the festival! Take what you need and leave the coins in the jar. - Rosa"';
+    else if (greet) {
       const r = talk(this.state, 'rosa');
       hello = `"${r.lines.join(' ')}"  ${this.heartRow('rosa')}`;
     }
-    const gifts = this.giftOptions('rosa').map((g, i) => ({ ...g, key: String(options.length + i + 1) }));
-    this.dialog({ title: 'Rosa', body: `${hello}\n\nYou have ${this.state.gold}g.\n${lines.join('\n')}`, options: [...options, ...gifts, { label: 'Goodbye', key: 'ESC' }] });
+    const gifts = (away ? [] : this.giftOptions('rosa')).map((g, i) => ({ ...g, key: String(options.length + i + 1) }));
+    this.dialog({ title: away ? "Rosa's shop" : 'Rosa', body: `${hello}\n\nYou have ${this.state.gold}g.\n${lines.join('\n')}`, options: [...options, ...gifts, { label: 'Goodbye', key: 'ESC' }] });
   }
 
   private askSleep() {
@@ -778,7 +884,12 @@ export class WorldScene extends Phaser.Scene {
 
   private morningLetter(report: MorningReport) {
     const lines = [
-      report.weather === 'rain' ? 'Rain is drumming softly on the roof. Your crops are watered for you today.' : 'Sunlight peeks through the curtains.',
+      report.newSeason ? `${report.newSeason} has arrived! Rosa has new seeds in the shop.` : '',
+      report.weather === 'rain'
+        ? this.season === 'Winter' ? 'Snow is falling softly outside. It melts into your soil, so your crops are watered today.' : 'Rain is drumming softly on the roof. Your crops are watered for you today.'
+        : this.season === 'Winter' ? 'Frost on the window, and a pale winter sun.' : 'Sunlight peeks through the curtains.',
+      festivalOn(this.state.day) ? `Today is ${festivalOn(this.state.day)!.name}! Everyone is gathering at the fountain.` : '',
+      festivalOn(this.state.day + 1) ? `Tomorrow is ${festivalOn(this.state.day + 1)!.name} in the village square.` : '',
       report.income ? `Your shipment earned ${report.income}g.` : '',
       report.grew ? `${report.grew} of your crops grew overnight.` : '',
       report.ripe ? `${report.ripe} crops are ripe and ready to harvest.` : '',
@@ -804,7 +915,9 @@ export class WorldScene extends Phaser.Scene {
         'Walk: WASD or the arrow keys.',
         'Use: E or Space on what is in front of you, or click it with the mouse.',
         'The box above the tool bar always says what will happen.',
-        'Tools: 1 hoe, 2 watering can, 3 to 5 seeds. Q or the mouse wheel switches.',
+        'Tools: 1 hoe, 2 watering can, 3 and up are seed bags. Q or the mouse wheel switches.',
+        'Seasons: each one brings new seeds at Rosa\'s. Planted crops keep growing whatever the season.',
+        'Festivals: one a season in the square. Esc, then Calendar, shows when.',
         'Farming: till soil with the hoe, plant seeds, then water with the can.',
         'Wet soil looks dark. A blue drop means a crop still needs water today.',
         'Hold the mouse and drag across the field to work a whole row.',
@@ -831,6 +944,7 @@ export class WorldScene extends Phaser.Scene {
       body: `Save slot ${slot}: ${dateLabel(this.state.day)}, ${this.state.gold}g.\nYour farm also saves itself as you play and every night when you sleep.`,
       options: [
         { label: 'People', key: '1', onPick: () => this.time.delayedCall(200, () => this.peoplePage()) },
+        { label: 'Calendar', key: '8', onPick: () => this.time.delayedCall(200, () => this.calendar()) },
         { label: 'Save game', key: '2', onPick: () => { this.persist(); this.toast(`Saved to slot ${slot}.`); } },
         { label: 'Load game', key: '3', onPick: () => this.time.delayedCall(200, () => this.loadMenu()) },
         { label: muted ? 'Turn sound on' : 'Turn sound off', key: '4', onPick: () => Audio.get(this.game).toggleMute() },
@@ -959,8 +1073,9 @@ export class WorldScene extends Phaser.Scene {
 
   private cycleHeld(dir: number) {
     if (this.titleMode || this.registry.get('modal')) return;
-    const i = HELD_ORDER.indexOf(this.held);
-    this.selectHeld(HELD_ORDER[(i + dir + HELD_ORDER.length) % HELD_ORDER.length]);
+    const order = heldOrder(this.state);
+    const i = order.indexOf(this.held);
+    this.selectHeld(order[(i + dir + order.length) % order.length]);
   }
 
   /** A slow drift across the village behind the title screen. */

@@ -2,8 +2,7 @@ import Phaser from 'phaser';
 import { Audio } from '../audio';
 import { VIEW_H, VIEW_W } from '../config';
 import { CROPS, CROP_ORDER } from '../data/crops';
-import { Held, isSeed } from '../systems/farm';
-import { HELD_ORDER } from './WorldScene';
+import { Held, heldOrder, isSeed } from '../systems/farm';
 import { DialogSpec, EV, Prompt } from '../events';
 import { GameState } from '../state/GameState';
 import { dateLabel } from '../systems/calendar';
@@ -84,12 +83,13 @@ export class UIScene extends Phaser.Scene {
     ideas.forEach((g, i) => c.add(text(this, jx + 14, 48 + i * 26, `• ${g}`, 15)));
 
     // Tool bar: hoe, watering can, then seed bags
-    const slot = 60, gap = 8;
-    const barW = HELD_ORDER.length * slot + (HELD_ORDER.length - 1) * gap + 28;
+    const order = heldOrder(s);
+    const slot = order.length > 7 ? 52 : 60, gap = 8;
+    const barW = order.length * slot + (order.length - 1) * gap + 28;
     const bx = (VIEW_W - barW) / 2, by = VIEW_H - slot - 40;
     c.add(panel(this, bx, by, barW, slot + 28));
     const held = (this.registry.get('held') as Held) ?? 'hoe';
-    HELD_ORDER.forEach((h, i) => {
+    order.forEach((h, i) => {
       const x = bx + 14 + i * (slot + gap), y = by + 8;
       const on = h === held;
       const g = this.add.graphics();
@@ -97,7 +97,7 @@ export class UIScene extends Phaser.Scene {
       g.lineStyle(on ? 3 : 1, on ? 0xe08a3a : EDGE, 1).strokeRoundedRect(x, y, slot, slot, 8);
       c.add(g);
       if (isSeed(h)) {
-        c.add(this.add.image(x + slot / 2, y + slot / 2 - 2, 'crops', `${h}-icon`).setScale(1.4));
+        c.add(this.add.image(x + slot / 2, y + slot / 2 - 2, 'crops', `${h}-icon`).setScale((slot - 12) / 50));
         c.add(text(this, x + slot - 6, y + slot - 18, `x${s.seeds[h]}`, 14, INK, true).setOrigin(1, 0));
       } else c.add(this.add.image(x + slot / 2, y + slot / 2, 'tool_icons', h === 'hoe' ? 0 : 1).setScale(h === 'hoe' ? 1.3 : 1.6));
       c.add(text(this, x + 5, y + 2, String(i + 1), 12, '#8a6a5a', true));
@@ -117,9 +117,13 @@ export class UIScene extends Phaser.Scene {
 
     const basket = CROP_ORDER.filter((id) => s.produce[id] > 0).map((id) => `${s.produce[id]} ${CROPS[id].name.toLowerCase()}`);
     if (basket.length) {
-      const bw = 260;
-      c.add(panel(this, VIEW_W - bw - 12, VIEW_H - 52, bw, 40));
-      c.add(text(this, VIEW_W - bw, VIEW_H - 42, `Basket: ${basket.join(', ')}`, 15));
+      const bw = 200;
+      // Bottom left, clear of the tool bar however many seed bags it holds.
+      const label = text(this, 24, VIEW_H - 42, `Basket: ${basket.join(', ')}`, 15).setWordWrapWidth(bw - 24);
+      const bh = Math.max(40, label.height + 20);
+      label.setY(VIEW_H - 12 - bh + 10);
+      c.add(panel(this, 12, VIEW_H - 12 - bh, bw, bh));
+      c.add(label);
     }
 
     this.registry.set('uiRects', [
