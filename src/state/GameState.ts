@@ -22,6 +22,14 @@ export interface Friend {
 }
 export type MapId = 'outdoors' | 'home' | 'shop';
 
+export interface Romance {
+  id: string;
+  stage: 'dating' | 'engaged' | 'married';
+  /** Day numbers. */
+  since: number;
+  weddingDay?: number;
+}
+
 export interface GameState {
   version: 5;
   day: number;
@@ -40,7 +48,11 @@ export interface GameState {
   /** Keyed by villager id. */
   friends: Record<string, Friend>;
   /** Married life is a later milestone; kept open for a spouse and, one day, children. */
-  family: { spouse?: string; children: string[] };
+  /**
+   * Her love story. `romance` follows one suitor from dating to married; `spouse` is set at the
+   * wedding. Children are not in the game yet, but the list is kept so they can be added later.
+   */
+  family: { spouse?: string; children: string[]; romance?: Romance };
   /** Festivals she has joined, like "blossom-1" (festival and year). */
   festivals: string[];
   /** Things Bram has built, the one he is building now, and her animals. */

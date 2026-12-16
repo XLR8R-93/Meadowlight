@@ -25,7 +25,24 @@ export function tier(s: GameState, id: NpcId): 0 | 1 | 2 {
   return h >= 5 ? 2 : h >= 2 ? 1 : 0;
 }
 
-const add = (f: Friend, n: number) => (f.points = Math.min(MAX_HEARTS * POINTS_PER_HEART, f.points + n));
+/** A suitor's hearts stop at 6 until they are dating, so the later scenes wait for that. */
+export const FRIEND_CAP_HEARTS = 6;
+export function heartCap(s: GameState, id: NpcId): number {
+  const r = s.family.romance;
+  return PEOPLE[id].suitor && !(r && r.id === id) ? FRIEND_CAP_HEARTS : MAX_HEARTS;
+}
+
+/** Add friendship, never above the cap. Friendship only ever goes up. */
+export function addPoints(s: GameState, id: NpcId, n: number) {
+  const f = friend(s, id);
+  f.points = Math.max(f.points, Math.min(heartCap(s, id) * POINTS_PER_HEART, f.points + n));
+}
+
+/** Where things stand with someone. */
+export function stage(s: GameState, id: NpcId): 'friend' | 'dating' | 'engaged' | 'married' {
+  const r = s.family.romance;
+  return r && r.id === id ? r.stage : 'friend';
+}
 
 export interface TalkResult {
   lines: string[];
@@ -42,16 +59,19 @@ export function talk(s: GameState, id: NpcId, pick: (n: number) => number = (n) 
   const firstToday = f.talkedDay !== s.day;
   if (firstToday) {
     f.talkedDay = s.day;
-    add(f, TALK_POINTS);
+    addPoints(s, id, TALK_POINTS);
   }
   f.met = true;
-  const scene = p.scenes.find((sc) => hearts(s, id) >= sc.hearts && !f.scenes.includes(sc.id));
+  const st = stage(s, id);
+  const scene = p.scenes.find((sc) => hearts(s, id) >= sc.hearts && !f.scenes.includes(sc.id)
+    && (sc.needs !== 'dating' || st !== 'friend')
+    && !(sc.ask?.leads === 'engaged' && st !== 'dating'));
   if (scene) f.scenes.push(scene.id);
   let line: string;
   if (firstEver) line = p.chats[0][0];
-  else if (s.weather === 'rain' && pick(2) === 0) line = p.rain[pick(p.rain.length)];
+  else if (s.weather === 'rain' && st !== 'married' && pick(2) === 0) line = p.rain[pick(p.rain.length)];
   else {
-    const pool = p.chats[tier(s, id)];
+    const pool = st === 'married' ? p.sweet!.married : st !== 'friend' ? p.sweet!.dating : p.chats[tier(s, id)];
     line = pool[(s.day + pick(pool.length)) % pool.length];
   }
   return { lines: [line], firstToday, firstEver, scene };
@@ -72,7 +92,7 @@ export function giveGift(s: GameState, id: NpcId, crop: ItemId): { reaction: Gif
   f.met = true;
   const p = PEOPLE[id];
   const reaction: GiftReaction = p.loves.includes(crop) ? 'loved' : p.likes.includes(crop) ? 'liked' : 'other';
-  add(f, GIFT_POINTS[reaction]);
+  addPoints(s, id, GIFT_POINTS[reaction]);
   return { reaction, line: p.gift[reaction] };
 }
 

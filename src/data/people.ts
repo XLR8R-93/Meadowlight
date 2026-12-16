@@ -1,6 +1,6 @@
 import type { ItemId } from './items';
 import type { Face } from '../world/types';
-import type { MapId, Weather } from '../state/GameState';
+import type { MapId, Romance, Weather } from '../state/GameState';
 import { festivalOn } from '../systems/calendar';
 
 export type NpcId = 'bram' | 'ivy' | 'tobias' | 'rosa';
@@ -20,6 +20,10 @@ export interface HeartScene {
   title: string;
   /** Short beats shown one after another. */
   pages: string[];
+  /** Only once they are dating (for the later scenes). */
+  needs?: 'dating';
+  /** A question at the end. Saying yes moves the romance on; "not yet" can be answered later in a chat. */
+  ask?: { question: string; yes: string; no: string; leads: 'dating' | 'engaged' };
 }
 
 export interface PersonDef {
@@ -37,6 +41,8 @@ export interface PersonDef {
   where(day: number, weather: Weather): Spot | null;
   /** 1 to 3 lines per chat, grouped by how close they are: [strangers, friends, close]. */
   chats: [string[], string[], string[]];
+  /** Suitors only: lines while dating and once married. */
+  sweet?: { dating: string[]; married: string[] };
   rain: string[];
   gift: { loved: string; liked: string; other: string };
   scenes: HeartScene[];
@@ -82,6 +88,21 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
       ],
     ],
     rain: ['Rosa lets me shelter here and steal her tea. Rain makes the wood swell anyway.', 'Rainy days are for sanding and daydreaming.'],
+    sweet: {
+      dating: [
+        'I finished the chair I was making. I kept thinking about you sitting in it.',
+        "Walk with me later? Only if you're not busy. Even if you are, a little.",
+        'Ivy keeps winking at me. I think the whole village knows.',
+        'I saved the best apple from the tree by the shop. It is yours.',
+      ],
+      married: [
+        "Morning, love. I put the kettle on. Apollo already had his breakfast. Twice, I think.",
+        "I fixed the squeaky step. You won't hear me sneaking in late from the workshop now.",
+        'Sit by the fire with me tonight? I want to hear about your day.',
+        "I still can't believe I get to come home to you.",
+        'The rain sounds lovely on our roof. Stay in a while?',
+      ],
+    },
     gift: { loved: "A pumpkin! For me? I'll carve a lantern from it. Thank you, truly.", liked: 'Carrots, lovely. I always forget to eat when I am working.', other: "That's kind of you. Thank you." },
     scenes: [
       {
@@ -103,6 +124,40 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
           'Low on the trunk, half hidden by moss, someone carved two initials long ago. "My grandparents," he says. "They met right here."',
           'You stand together for a while, listening to the leaves, neither of you in any hurry to leave.',
         ],
+      },
+      {
+        hearts: 6,
+        id: 'bram-walk',
+        title: 'Bram',
+        pages: [
+          'Bram is waiting by the gate with his hands in his pockets, as if he happened to be passing. He was not.',
+          '"I wondered," he says, then starts again. "Would you walk with me some evening? Just the two of us. Properly, I mean."',
+        ],
+        ask: { question: 'What do you say?', yes: "I'd love to", no: "Let's stay friends for now", leads: 'dating' },
+      },
+      {
+        hearts: 8,
+        id: 'bram-rain',
+        needs: 'dating',
+        title: 'Bram',
+        pages: [
+          'A sudden shower catches you both on the road. Bram pulls off his coat and holds it over your heads.',
+          'You run, laughing, all the way to his workshop porch. He is soaked. He does not seem to mind at all.',
+          '"I would build you a hundred roofs," he says quietly, "if it meant more days like this one."',
+        ],
+      },
+      {
+        hearts: 10,
+        id: 'bram-ring',
+        needs: 'dating',
+        title: 'Bram',
+        pages: [
+          'Bram asks you to meet him at the old oak. The evening light is gold through the leaves.',
+          'Beneath his grandparents\' initials, there is a fresh carving: yours and his.',
+          'He opens his hand. Inside is a ring, carved from a fallen branch of the oak and polished until it shines.',
+          '"I don\'t have fancy words," he says. "Only this: I want every season with you. Will you marry me?"',
+        ],
+        ask: { question: 'Will you marry Bram?', yes: 'Yes, with all my heart', no: 'Not yet', leads: 'engaged' },
       },
     ],
   },
@@ -170,16 +225,31 @@ const FESTIVAL_SPOTS: Record<NpcId, Spot> = {
   bram: { map: 'outdoors', x: 1392, y: 476, face: 'left' },
 };
 
-/** Where someone is today: their usual routine, or the square on a festival day. */
-export function spotFor(id: NpcId, day: number, weather: Weather): Spot | null {
-  return festivalOn(day) ? FESTIVAL_SPOTS[id] : PEOPLE[id].where(day, weather);
+/** On her wedding day everyone gathers under the old oak. */
+const WEDDING_SPOTS: Record<NpcId, Spot> = {
+  bram: { map: 'outdoors', x: 1088, y: 1006, face: 'left' },
+  ivy: { map: 'outdoors', x: 960, y: 1046, face: 'up' },
+  rosa: { map: 'outdoors', x: 1000, y: 1054, face: 'up' },
+  tobias: { map: 'outdoors', x: 1040, y: 1058, face: 'up' },
+};
+/** Her husband at home, by the table. */
+const HOME_SPOT: Spot = { map: 'home', x: 226, y: 214, face: 'left' };
+
+/** Where someone is today: their usual routine, the square on a festival day, or the oak on her wedding day. */
+export function spotFor(id: NpcId, day: number, weather: Weather, romance?: Romance): Spot | null {
+  if (romance?.stage === 'engaged' && romance.weddingDay === day) return WEDDING_SPOTS[id];
+  if (festivalOn(day)) return FESTIVAL_SPOTS[id];
+  if (romance?.stage === 'married' && romance.id === id && (weather === 'rain' || day % 3 === 1)) return HOME_SPOT;
+  return PEOPLE[id].where(day, weather);
 }
 
 export const PEOPLE_ORDER: NpcId[] = ['bram', 'ivy', 'tobias', 'rosa'];
 
 /** Where to look for someone today, in words for the journal. */
-export function whereText(id: NpcId, day: number, weather: Weather): string {
-  const spot = spotFor(id, day, weather);
+export function whereText(id: NpcId, day: number, weather: Weather, romance?: Romance): string {
+  const spot = spotFor(id, day, weather, romance);
+  if (spot === WEDDING_SPOTS[id]) return 'at the old oak';
+  if (spot === HOME_SPOT) return 'at home';
   if (!spot) return 'away';
   if (festivalOn(day)) return 'at the festival in the square';
   if (spot === OAK_CLEARING) return 'by the old oak';

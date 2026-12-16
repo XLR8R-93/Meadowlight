@@ -2,7 +2,7 @@ import { CROPS, CropId } from '../data/crops';
 import { NpcId } from '../data/people';
 import { GameState } from '../state/GameState';
 import { Festival, festivalKey, festivalOn } from './calendar';
-import { friend, hearts, MAX_HEARTS, POINTS_PER_HEART } from './people';
+import { addPoints, friend, hearts } from './people';
 
 /** Everyone who comes to the square. */
 export const FESTIVAL_GUESTS: NpcId[] = ['bram', 'ivy', 'tobias', 'rosa'];
@@ -70,9 +70,8 @@ export function joinFestival(s: GameState, share?: CropId): FestivalResult | nul
   if (shared) s.produce[shared] -= 1;
   const story = pages(f, s, shared);
   for (const id of FESTIVAL_GUESTS) {
-    const fr = friend(s, id);
-    fr.met = true;
-    fr.points = Math.min(MAX_HEARTS * POINTS_PER_HEART, fr.points + FESTIVAL_POINTS + (shared ? SHARE_POINTS : 0));
+    friend(s, id).met = true;
+    addPoints(s, id, FESTIVAL_POINTS + (shared ? SHARE_POINTS : 0));
   }
   const r = REWARDS[f.id];
   if (r.seeds) s.seeds[r.seeds[0]] += r.seeds[1];

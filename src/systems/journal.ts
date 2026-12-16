@@ -2,7 +2,10 @@ import { CROP_ORDER } from '../data/crops';
 import { ITEM_ORDER } from '../data/items';
 import { GameState } from '../state/GameState';
 import { isRipe } from './farm';
-import { whereText } from '../data/people';
+import { NpcId, PEOPLE, whereText } from '../data/people';
+import { daysToWedding, isWeddingDay } from './romance';
+
+const name = (id: string) => PEOPLE[id as NpcId].name;
 import { festivalOn } from './calendar';
 import { canJoin } from './festivals';
 import { findsLeft } from './forage';
@@ -38,13 +41,17 @@ export function goals(s: GameState): string[] {
   const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain') && !g.startsWith('Look for wild') && !g.includes('Bram')).length;
   if (farmGoals === 0) out.push('All done! Go to bed whenever you like');
   const event = eventGoal(s);
-  const social = event && canJoin(s) ? undefined : socialGoal(s);
+  const social = event && (canJoin(s) || isWeddingDay(s)) ? undefined : socialGoal(s);
   const keep = 3 - (event ? 1 : 0) - (social ? 1 : 0);
   return [...(event ? [event] : []), ...out.slice(0, keep), ...(social ? [social] : [])];
 }
 
 /** Festivals: join today's, or a heads-up the day before. */
 function eventGoal(s: GameState): string | undefined {
+  const r = s.family.romance;
+  if (isWeddingDay(s)) return `Wedding day! Meet ${name(r!.id)} at the oak`;
+  const wait = daysToWedding(s);
+  if (wait) return `Your wedding with ${name(r!.id)} is in ${wait} day${wait === 1 ? '' : 's'}`;
   const today = festivalOn(s.day);
   if (today && canJoin(s)) return `Join ${today.name} at the fountain`;
   const tomorrow = festivalOn(s.day + 1);
@@ -56,7 +63,12 @@ function eventGoal(s: GameState): string | undefined {
 function socialGoal(s: GameState): string | undefined {
   if (s.day < 2) return undefined;
   if (!s.friends.bram?.met)
-    return `Meet Bram ${whereText('bram', s.day, s.weather)}`;
+    return `Meet Bram ${whereText('bram', s.day, s.weather, s.family.romance)}`;
+  const r = s.family.romance;
+  if (r && s.friends[r.id]?.talkedDay !== s.day) {
+    const where = whereText(r.id as NpcId, s.day, s.weather, r);
+    return r.stage === 'married' ? `Say good morning to ${name(r.id)}${where === 'at home' ? ' at home' : ''}` : `Visit ${name(r.id)} ${where}`;
+  }
   const talkedToday = Object.values(s.friends).some((f) => f.talkedDay === s.day);
   return talkedToday ? undefined : 'Say hello to a neighbour';
 }

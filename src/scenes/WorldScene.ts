@@ -16,7 +16,8 @@ import { ITEM_ORDER, itemName, withArticle } from '../data/items';
 import { ensureForage, pickForage } from '../systems/forage';
 import { BUILDS, BUILD_ORDER, BuildId, canOrder, collectEggs, eggsWaiting, isBuilt, milk, order, pet } from '../systems/ranch';
 import { COOP_AT, SHED_AT } from '../world/outdoors';
-import { MAX_HEARTS, canGift, cropName, friend, giveGift, hearts, talk } from '../systems/people';
+import { answer, isWeddingDay, marry, openQuestion } from '../systems/romance';
+import { MAX_HEARTS, canGift, cropName, friend, stage, giveGift, hearts, talk } from '../systems/people';
 import { getMap } from '../world/maps';
 import { Face, Hotspot, MapDef, Rect } from '../world/types';
 import { addBunting, addFireflies, addGlow, addMood, addRain, addSeasonDrift, addSnow } from './fx';
@@ -435,7 +436,7 @@ export class WorldScene extends Phaser.Scene {
     this.npcs = [];
     const walls = this.physics.add.staticGroup();
     for (const id of PEOPLE_ORDER) {
-      const spot = spotFor(id, this.state.day, this.state.weather);
+      const spot = spotFor(id, this.state.day, this.state.weather, this.state.family.romance);
       if (!spot || spot.map !== this.map.id) continue;
       const sprite = this.add.sprite(spot.x, spot.y - FEET, id === 'rosa' ? 'rosa' : `${id}_idle`).setDepth(spot.y);
       sprite.play(`npc-${id}-${spot.face}`);
@@ -622,26 +623,79 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private talkTo(id: NpcId) {
+    if (isWeddingDay(this.state) && this.state.family.romance?.id === id) return this.wedding();
     if (canJoin(this.state) && this.map.id === 'outdoors') return this.festival();
     const p = PEOPLE[id];
     const r = talk(this.state, id);
     this.changed();
+    const open = openQuestion(this.state, id);
     const chat = () => this.dialog({
       title: p.name,
-      body: `"${r.lines.join(' ')}"\n\n${this.heartRow(id)}`,
+      body: `"${r.lines.join(' ')}"\n\n${this.heartRow(id)}${this.stageNote(id)}`,
       options: [
         ...this.giftOptions(id),
+        ...(open ? [{ label: open.ask!.leads === 'dating' ? `Ask ${p.name} about that walk` : `Tell ${p.name} you're ready to say yes`, key: 'Y', onPick: () => this.time.delayedCall(180, () => this.sayYes(id, open.ask!.leads)) }] : []),
         ...(id === 'bram' ? [{ label: 'Ask Bram to build something', key: 'B', onPick: () => this.time.delayedCall(180, () => this.buildMenu()) }] : []),
         { label: 'Goodbye', key: 'ESC' },
       ],
     });
     if (!r.scene) return chat();
-    const pages = r.scene.pages;
+    const sc = r.scene;
+    const last = sc.pages.length - 1;
     const show = (i: number) => this.dialog({
-      title: r.scene!.title,
-      body: pages[i],
-      options: [{ label: 'Next', key: 'E', onPick: () => this.time.delayedCall(180, () => (i < pages.length - 1 ? show(i + 1) : chat())) }],
+      title: sc.title,
+      body: i === last && sc.ask ? `${sc.pages[i]}\n\n${sc.ask.question}` : sc.pages[i],
+      options: i === last && sc.ask
+        ? [
+          { label: sc.ask.yes, key: '1', onPick: () => this.time.delayedCall(180, () => this.sayYes(id, sc.ask!.leads)) },
+          { label: sc.ask.no, key: '2', onPick: () => this.time.delayedCall(180, () => this.dialog({
+            title: p.name, body: '"Of course. Whenever you like. I\'m not going anywhere."', options: [{ label: 'Close', key: 'E' }],
+          })) },
+        ]
+        : [{ label: 'Next', key: 'E', onPick: () => this.time.delayedCall(180, () => (i < last ? show(i + 1) : chat())) }],
     });
+    show(0);
+  }
+
+  /** "Dating", "Engaged" or "Your husband", under the hearts. */
+  private stageNote(id: NpcId) {
+    const st = stage(this.state, id);
+    if (st === 'friend') return '';
+    const r = this.state.family.romance!;
+    return st === 'dating' ? '\nYou are sweethearts.' : st === 'engaged' ? `\nEngaged! The wedding is ${dateLabel(r.weddingDay!)}.` : '\nYour husband.';
+  }
+
+  private sayYes(id: NpcId, leads: 'dating' | 'engaged') {
+    answer(this.state, id, leads);
+    this.changed();
+    this.hearts(this.player.x, this.player.y - 30);
+    const r = this.state.family.romance;
+    const body = leads === 'dating'
+      ? '"Really? I mean... wonderful." Bram is grinning like the sun just came out. "Tomorrow evening, then. I know a good path."'
+      : `"Yes?" He laughs, a little teary, and pulls you into a hug. "Then let's marry under the oak, ${dateLabel(r?.weddingDay ?? this.state.day)}. Everyone will come."`;
+    this.dialog({ title: PEOPLE[id].name, body, options: [{ label: 'Close', key: 'E' }] });
+  }
+
+  /** The wedding under the old oak, with the whole village. */
+  private wedding() {
+    const r = this.state.family.romance!;
+    const name = PEOPLE[r.id as NpcId].name;
+    const pages = [
+      'Ivy has woven flowers through the low branches of the old oak. Lanterns hang from every twig.',
+      'Rosa is already dabbing her eyes. Tobias has found a waistcoat from somewhere. Apollo wears a blue ribbon and looks very proud of it.',
+      `${name} takes your hands. "I promise to build you a home, and to keep it warm, for every season we get."`,
+      'You make your promise too, and everyone cheers, and somewhere above you a bird joins in.',
+      `You walk home together through the grove, married. Welcome home, ${name}.`,
+    ];
+    const show = (i: number) => this.dialog({
+      title: 'Your wedding',
+      body: pages[i],
+      options: [{ label: i < pages.length - 1 ? 'Next' : 'Close', key: 'E', onPick: () => {
+        if (i < pages.length - 1) this.time.delayedCall(180, () => show(i + 1));
+        else { marry(this.state); this.changed(); this.toast(`You and ${name} are married. He will be at home some mornings, and at his workshop on others.`); }
+      } }],
+    });
+    Audio.get(this.game).sfx('coins', 0.3);
     show(0);
   }
 
@@ -669,7 +723,9 @@ export class WorldScene extends Phaser.Scene {
     const lines = PEOPLE_ORDER.map((id) => {
       const p = PEOPLE[id], f = friend(this.state, id);
       if (!f.met) return `${p.name}: not met yet.`;
-      return `${p.name}  ${this.heartRow(id)}\n   ${p.about}${f.talkedDay === this.state.day ? '  (talked today)' : ''}`;
+      const st = stage(this.state, id);
+      const tag = st === 'dating' ? '  (sweetheart)' : st === 'engaged' ? '  (engaged)' : st === 'married' ? '  (your husband)' : '';
+      return `${p.name}${tag}  ${this.heartRow(id)}\n   ${p.about}${f.talkedDay === this.state.day ? '  (talked today)' : ''}`;
     });
     this.dialog({ title: 'People', body: lines.join('\n'), options: [{ label: 'Close', key: 'E' }] });
   }
@@ -1004,6 +1060,7 @@ export class WorldScene extends Phaser.Scene {
       title: `Calendar: ${dateLabel(day)}`,
       body: [
         next.inDays === 0 ? `Today is ${next.festival.name}!` : `Next festival: ${next.festival.name}, in ${next.inDays} day${next.inDays === 1 ? '' : 's'}.`,
+        ...(this.state.family.romance?.stage === 'engaged' ? [`Your wedding: ${dateLabel(this.state.family.romance.weddingDay!)}, under the old oak.`] : []),
         `Rosa's seeds this season: ${seeds}.`,
         'Planted crops keep growing whatever the season.',
         '',
@@ -1037,7 +1094,7 @@ export class WorldScene extends Phaser.Scene {
       return `${c.name}: ripe after ${c.days} watered days, sells for ${c.sellPrice}g`;
     });
     let hello = '"Anything else, dear?"';
-    const away = spotFor('rosa', this.state.day, this.state.weather)?.map !== 'shop';
+    const away = spotFor('rosa', this.state.day, this.state.weather, this.state.family.romance)?.map !== 'shop';
     if (away) hello = 'A note on the counter: "At the festival! Take what you need and leave the coins in the jar. - Rosa"';
     else if (greet) {
       const r = talk(this.state, 'rosa');
@@ -1071,6 +1128,8 @@ export class WorldScene extends Phaser.Scene {
   private morningLetter(report: MorningReport) {
     const lines = [
       report.newSeason ? `${report.newSeason} has arrived! Rosa has new seeds in the shop.` : '',
+      report.gift ? `${PEOPLE[this.state.family.romance!.id as NpcId].name} left ${withArticle(report.gift)} on the table for you.` : '',
+      isWeddingDay(this.state) ? `Today is your wedding day! Everyone is gathering at the old oak.` : '',
       report.built ? `Bram has finished your ${BUILDS[report.built].name.toLowerCase()}!${report.built === 'coop' ? ' Two hens, Clover and Pip, have moved in.' : report.built === 'shed' ? ' A gentle cow called Buttercup is settling in.' : ''}` : '',
       report.weather === 'rain'
         ? this.season === 'Winter' ? 'Snow is falling softly outside. It melts into your soil, so your crops are watered today.' : 'Rain is drumming softly on the roof. Your crops are watered for you today.'
@@ -1105,6 +1164,7 @@ export class WorldScene extends Phaser.Scene {
         'Tools: 1 hoe, 2 watering can, 3 and up are seed bags. Q or the mouse wheel switches.',
         'Seasons: each one brings new seeds at Rosa\'s. Planted crops keep growing whatever the season.',
         'Festivals: one a season in the square. Esc, then Calendar, shows when.',
+        'Romance: Bram may grow fond of you. Chat and bring gifts, and his heart scenes will lead the way.',
         'Bram can build for your farm: talk to him and pick Ask Bram to build something. Hens lay eggs and the cow gives milk every day.',
         'Wild finds: berries, mushrooms, nuts and flowers turn up in the grove and by the pond each morning. Press E to pick them up, then sell or gift them.',
         'Farming: till soil with the hoe, plant seeds, then water with the can.',
