@@ -1,4 +1,4 @@
-import type { CropId } from './crops';
+import type { ItemId } from './items';
 import type { Face } from '../world/types';
 import type { MapId, Weather } from '../state/GameState';
 import { festivalOn } from '../systems/calendar';
@@ -31,8 +31,8 @@ export interface PersonDef {
   suitor: boolean;
   /** Sprite sheet key (walk + idle sheets are `${sprite}` and `${sprite}_idle`). */
   sprite: string;
-  loves: CropId[];
-  likes: CropId[];
+  loves: ItemId[];
+  likes: ItemId[];
   /** Where they are today. Null means they are away (only Bram on day 1). */
   where(day: number, weather: Weather): Spot | null;
   /** 1 to 3 lines per chat, grouped by how close they are: [strangers, friends, close]. */
@@ -59,8 +59,8 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     about: 'Woodworker. Lives in the cottage east of the square.',
     suitor: true,
     sprite: 'bram',
-    loves: ['pumpkin', 'corn'],
-    likes: ['carrot', 'squash', 'leek'],
+    loves: ['pumpkin', 'corn', 'hazelnuts'],
+    likes: ['carrot', 'squash', 'leek', 'pinecone', 'raspberries'],
     where: (day, weather) => (day === 1 ? null : weather === 'rain' ? SHOP_RIGHT : day % 3 === 0 ? OAK_CLEARING : BRAM_YARD),
     chats: [
       [
@@ -112,8 +112,8 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     about: 'Grows and sells flowers. Knows everyone in the village.',
     suitor: false,
     sprite: 'ivy',
-    loves: ['carrot', 'melon'],
-    likes: ['turnip', 'radish', 'tomato'],
+    loves: ['carrot', 'melon', 'posy', 'bluebells', 'snowdrops'],
+    likes: ['turnip', 'radish', 'tomato', 'sunflower'],
     where: (day, weather) => (weather === 'rain' ? SHOP_LEFT : day % 2 === 0 ? MEADOW_FLOWERS : FOUNTAIN),
     chats: [
       ["Hi! I'm Ivy. I do the flowers around here. Welcome to Meadowlight!", 'If you ever need gossip, I have plenty. Mostly about Bram.', 'The daisies by the fountain open earliest. I check on them every morning.'],
@@ -130,8 +130,8 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     about: 'Retired fisherman. Can usually be found by the pond.',
     suitor: false,
     sprite: 'tobias',
-    loves: ['turnip', 'parsnip'],
-    likes: ['pumpkin', 'beet', 'cabbage'],
+    loves: ['turnip', 'parsnip', 'chanterelles'],
+    likes: ['pumpkin', 'beet', 'cabbage', 'morels', 'winter_caps'],
     where: () => POND_EDGE,
     chats: [
       ['Hm? Oh, hello. Tobias. Mind the reeds, they are shy.', "I don't fish any more. I just sit where the fish used to tease me.", 'The pond is quiet today. Good. Quiet is good.'],
@@ -148,8 +148,8 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     about: 'Runs the general store. Sells seeds, gives advice.',
     suitor: false,
     sprite: 'rosa',
-    loves: ['pumpkin', 'tomato'],
-    likes: ['turnip', 'carrot', 'cabbage'],
+    loves: ['pumpkin', 'tomato', 'raspberries', 'rosehips'],
+    likes: ['turnip', 'carrot', 'cabbage', 'garlic'],
     where: () => ({ map: 'shop', x: 128, y: 122, face: 'down' }),
     chats: [
       ['Seeds are fresh this morning, dear.', 'Pumpkins love patience. And a little rain.'],

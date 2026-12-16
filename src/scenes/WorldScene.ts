@@ -12,6 +12,8 @@ import { goals } from '../systems/journal';
 import { lpcPiece, lpcQuads } from '../world/autotile';
 import { APOLLO_HOME } from '../world/interiors';
 import { NpcId, PEOPLE, PEOPLE_ORDER, spotFor } from '../data/people';
+import { ITEM_ORDER, itemName, withArticle } from '../data/items';
+import { ensureForage, pickForage } from '../systems/forage';
 import { MAX_HEARTS, canGift, cropName, friend, giveGift, hearts, talk } from '../systems/people';
 import { getMap } from '../world/maps';
 import { Face, Hotspot, MapDef, Rect } from '../world/types';
@@ -71,6 +73,7 @@ export class WorldScene extends Phaser.Scene {
   private leaving = false;
   private musicCheck = 0;
   private tall: Phaser.GameObjects.Image[] = [];
+  private forageSprites: Phaser.GameObjects.Image[] = [];
   private camX = 0;
   private camY = 0;
   private trueX = 0;
@@ -142,6 +145,7 @@ export class WorldScene extends Phaser.Scene {
       ? this.add.sprite(APOLLO_HOME.x, APOLLO_HOME.y, 'apollo', 15).setOrigin(0.5, 0.85).setDepth(APOLLO_HOME.y)
       : undefined;
     this.spawnPeople();
+    this.spawnForage();
 
     this.highlight = this.add.graphics().setDepth(7000);
     this.setupCamera();
@@ -446,6 +450,33 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Today's wild finds: placed fresh each morning on open ground in the grove and by the pond. */
+  private spawnForage() {
+    this.forageSprites = [];
+    if (this.titleMode || this.map.id !== 'outdoors' || !this.map.forage) return;
+    if (ensureForage(this.state, this.map.forage)) this.persist();
+    for (const it of this.state.forage.items) {
+      const img = this.add.image(it.x, it.y + 6, 'forage', it.id).setOrigin(0.5, 1).setDepth(it.y);
+      this.tweens.add({ targets: img, y: img.y - 1.5, duration: 900 + Math.random() * 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.forageSprites.push(img);
+    }
+  }
+
+  private forageAt(x: number, y: number) {
+    if (this.map.id !== 'outdoors') return -1;
+    return this.state.forage.items.findIndex((it) => Math.abs(it.x - x) < 20 && y > it.y - 36 && y < it.y + 18);
+  }
+
+  private pickUp(i: number) {
+    const id = pickForage(this.state, i);
+    if (!id) return;
+    const [img] = this.forageSprites.splice(i, 1);
+    if (img) this.tweens.add({ targets: img, y: img.y - 18, alpha: 0, duration: 260, onComplete: () => img.destroy() });
+    Audio.get(this.game).sfx('harvest', 0.5);
+    this.toast(`You found ${withArticle(id)}! Your basket: ${this.basketText()}.`);
+    this.changed();
+  }
+
   private npcAt(x: number, y: number) {
     return this.npcs.find((n) => n.id !== 'rosa' && x > n.x - 20 && x < n.x + 20 && y > n.y - 54 && y < n.y + 14);
   }
@@ -478,8 +509,8 @@ export class WorldScene extends Phaser.Scene {
   /** "Give a pumpkin" and so on, for whatever is in her basket. One gift a day per person. */
   private giftOptions(id: NpcId) {
     if (!canGift(this.state, id)) return [];
-    return CROP_ORDER.filter((c) => this.state.produce[c] > 0).map((c, i) => ({
-      label: `Give ${PEOPLE[id].name} a ${cropName(c)} (you have ${this.state.produce[c]})`,
+    return ITEM_ORDER.filter((c) => this.state.produce[c] > 0).slice(0, 6).map((c, i) => ({
+      label: `Give ${PEOPLE[id].name} ${withArticle(c)} (you have ${this.state.produce[c]})`,
       key: String(i + 1),
       onPick: () => {
         const g = giveGift(this.state, id, c);
@@ -570,6 +601,11 @@ export class WorldScene extends Phaser.Scene {
       const fest = festivalToday(this.state);
       if (fest && this.map.id === 'outdoors' && canJoin(this.state) && inRect(FESTIVAL_TABLE, x, y))
         return { rect: FESTIVAL_TABLE, label: `Join ${fest.name}`, ready: true, near, colour: GOLD, use: () => this.festival() };
+      const fi = this.forageAt(x, y);
+      if (fi >= 0) {
+        const it = this.state.forage.items[fi];
+        return { rect: { x: it.x - 14, y: it.y - 26, w: 28, h: 30 }, label: `Pick up ${withArticle(it.id)}`, ready: true, near, colour: GOLD, use: () => this.pickUp(fi) };
+      }
       const n = this.npcAt(x, y);
       if (n) return { rect: { x: n.x - 16, y: n.y - 50, w: 32, h: 56 }, label: `Talk to ${PEOPLE[n.id].name}`, ready: true, near, colour: CREAM, use: () => this.talkTo(n.id) };
       const hs = this.hotspotAt(x, y);
@@ -727,7 +763,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private basketText() {
-    const items = CROP_ORDER.filter((c) => this.state.produce[c] > 0).map((c) => `${this.state.produce[c]} ${CROPS[c].name.toLowerCase()}`);
+    const items = ITEM_ORDER.filter((c) => this.state.produce[c] > 0).map((c) => `${this.state.produce[c]} ${itemName(c)}`);
     return items.length ? items.join(', ') : 'empty';
   }
 
@@ -918,6 +954,7 @@ export class WorldScene extends Phaser.Scene {
         'Tools: 1 hoe, 2 watering can, 3 and up are seed bags. Q or the mouse wheel switches.',
         'Seasons: each one brings new seeds at Rosa\'s. Planted crops keep growing whatever the season.',
         'Festivals: one a season in the square. Esc, then Calendar, shows when.',
+        'Wild finds: berries, mushrooms, nuts and flowers turn up in the grove and by the pond each morning. Press E to pick them up, then sell or gift them.',
         'Farming: till soil with the hoe, plant seeds, then water with the can.',
         'Wet soil looks dark. A blue drop means a crop still needs water today.',
         'Hold the mouse and drag across the field to work a whole row.',

@@ -56,4 +56,6 @@ export interface MapDef {
   /** A softer zone with its own music. */
   musicZones?: Array<{ rect: Rect; music: string }>;
   music: { clear: string; rain: string };
+  /** Open spots where wild finds may appear each morning. */
+  forage?: Array<{ x: number; y: number }>;
 }

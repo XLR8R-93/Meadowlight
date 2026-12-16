@@ -183,8 +183,24 @@ export function buildOutdoors(): MapDef {
   decor(['flower4', 'sunflower'], 10, { x: 64, y: 200, w: 26 * T, h: 16 * T });
   decor(['bush1', 'bush2', 'bush3'], 12, { x: 64, y: 120, w: W * T - 128, h: 19 * T }, true);
 
+  // Open ground in the grove and around the pond where wild finds can turn up: grass, not under
+  // a tree, not against anything solid, and not on top of other little props.
+  const forage: Array<{ x: number; y: number }> = [];
+  const allSolids = [...solids, ...props.flatMap((p) => (p.solid ? [p.solid] : []))].map((r) => grow(r, 12));
+  const isTree = (p: Prop) => p.atlas === 'decor' && /oak|pine|tree/.test(p.frame ?? '');
+  for (const zone of [FOREST, grow(POND, 3)])
+    for (let ty = Math.max(2, zone.y); ty < Math.min(H - 2, zone.y + zone.h); ty++)
+      for (let tx = Math.max(2, zone.x); tx < Math.min(W - 2, zone.x + zone.w); tx++) {
+        if (ground[ty]?.[tx] !== 'grass') continue;
+        const x = tx * T + 16, y = ty * T + 22;
+        if (allSolids.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h)) continue;
+        if (props.some((p) => (isTree(p) ? Math.abs(p.x - x) < 60 && y > p.y - 160 && y < p.y + 8 : Math.hypot(p.x - x, p.y - y) < 20))) continue;
+        if (forage.some((f) => Math.hypot(f.x - x, f.y - y) < 40)) continue;
+        forage.push({ x, y });
+      }
+
   return {
-    id: 'outdoors', name: 'Meadowlight', w: W, h: H, outdoor: true, ground, props, hotspots, solids,
+    id: 'outdoors', name: 'Meadowlight', w: W, h: H, outdoor: true, ground, props, hotspots, solids, forage,
     field: FIELD,
     fireflies: [px(FOREST), grow(px(POND), 40)],
     musicZones: [{ rect: px(FOREST), music: 'woodland_fantasy' }],

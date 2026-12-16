@@ -1,4 +1,4 @@
-import { CROPS, CropId } from '../data/crops';
+import { ItemId, itemName } from '../data/items';
 import { HeartScene, NpcId, PEOPLE } from '../data/people';
 import { Friend, GameState } from '../state/GameState';
 
@@ -64,7 +64,7 @@ export function canGift(s: GameState, id: NpcId): boolean {
 }
 
 /** One gift per person per day, taken from her basket of harvested crops. */
-export function giveGift(s: GameState, id: NpcId, crop: CropId): { reaction: GiftReaction; line: string } | null {
+export function giveGift(s: GameState, id: NpcId, crop: ItemId): { reaction: GiftReaction; line: string } | null {
   const f = friend(s, id);
   if (!canGift(s, id) || s.produce[crop] <= 0) return null;
   s.produce[crop] -= 1;
@@ -76,4 +76,4 @@ export function giveGift(s: GameState, id: NpcId, crop: CropId): { reaction: Gif
   return { reaction, line: p.gift[reaction] };
 }
 
-export const cropName = (id: CropId) => CROPS[id].name.toLowerCase();
+export const cropName = (id: ItemId) => itemName(id);

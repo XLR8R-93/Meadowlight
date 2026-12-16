@@ -1,4 +1,5 @@
 import { CROP_ORDER, CropId } from '../data/crops';
+import { ITEM_ORDER, ItemId, ForageId } from '../data/items';
 
 export interface Plot {
   tilled: boolean;
@@ -27,7 +28,10 @@ export interface GameState {
   /** Paid out the next morning, like a shipping bin. */
   pendingIncome: number;
   seeds: Record<CropId, number>;
-  produce: Record<CropId, number>;
+  /** Her basket: crops and wild finds. */
+  produce: Record<ItemId, number>;
+  /** Today's wild finds lying about, placed fresh each morning. */
+  forage: { day: number; items: Array<{ id: ForageId; x: number; y: number }> };
   plots: Record<string, Plot>;
   weather: Weather;
   location: { map: MapId; x: number; y: number };
@@ -39,13 +43,15 @@ export interface GameState {
   /** Festivals she has joined, like "blossom-1" (festival and year). */
   festivals: string[];
   lastSavedAt: number;
-  stats: { harvested: number; shipped: number; daysPlayed: number };
+  stats: { harvested: number; shipped: number; daysPlayed: number; foraged?: number };
 }
 
 export const plotKey = (tx: number, ty: number) => `${tx},${ty}`;
 
 const zeroCrops = (): Record<CropId, number> =>
   Object.fromEntries(CROP_ORDER.map((c) => [c, 0])) as Record<CropId, number>;
+const zeroItems = (): Record<ItemId, number> =>
+  Object.fromEntries(ITEM_ORDER.map((c) => [c, 0])) as Record<ItemId, number>;
 
 /** Where she wakes up: beside her bed. */
 export const HOME_SPAWN = { map: 'home' as MapId, x: 112, y: 196 };
@@ -59,7 +65,8 @@ export function newGame(now = Date.now()): GameState {
     gold: 100,
     pendingIncome: 0,
     seeds,
-    produce: zeroCrops(),
+    produce: zeroItems(),
+    forage: { day: 0, items: [] },
     plots: {},
     weather: 'clear',
     location: { ...HOME_SPAWN },
@@ -103,7 +110,7 @@ function migrateV1(data: Record<string, unknown>): Partial<GameState> {
     ...(data as Partial<GameState>),
     version: 2 as unknown as 4,
     seeds: seeds as Record<CropId, number>,
-    produce: rename(data.produce) as Record<CropId, number>,
+    produce: rename(data.produce) as Record<ItemId, number>,
     plots: {},
     weather: 'clear',
     location: { ...HOME_SPAWN },
@@ -132,6 +139,7 @@ export function load(store: Storage, key: string): GameState | null {
       friends: data.friends ?? {},
       family: { ...base.family, ...data.family },
       festivals: data.festivals ?? [],
+      forage: data.forage ?? base.forage,
     } as GameState;
   } catch {
     return null;

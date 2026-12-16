@@ -1,4 +1,5 @@
 import { CROPS, CROP_ORDER, CropId, seasonCrops } from '../data/crops';
+import { ITEM_ORDER, itemPrice } from '../data/items';
 import { festivalOn, seasonOf, Season } from './calendar';
 import { RAIN_CHANCE } from '../config';
 import { GameState, Plot, Weather, plotKey } from '../state/GameState';
@@ -88,10 +89,10 @@ export function apply(s: GameState, tx: number, ty: number, action: FarmAction, 
 
 export function shipAll(s: GameState): number {
   let total = 0;
-  for (const id of CROP_ORDER) {
+  for (const id of ITEM_ORDER) {
     const n = s.produce[id];
     if (n > 0) {
-      total += n * CROPS[id].sellPrice;
+      total += n * itemPrice(id);
       s.stats.shipped += n;
       s.produce[id] = 0;
     }

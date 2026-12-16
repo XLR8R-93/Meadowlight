@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CROPS, CROP_ORDER } from '../data/crops';
+import { FORAGE_ORDER } from '../data/items';
 import { TITLE_BACKDROP } from './WorldScene';
 
 const A = 'assets/';
@@ -33,6 +34,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('player_can', A + 'player_can.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('tool_icons', A + 'tool_icons.png', { frameWidth: 48, frameHeight: 48 });
     this.load.image('crops', A + 'crops.png');
+    this.load.image('forage', A + 'forage.png');
     this.load.image('house_home', A + 'house_home.png');
     this.load.image('house_shop', A + 'house_shop.png');
     for (const a of ['decor', 'village', 'interior']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
@@ -68,6 +70,8 @@ export class BootScene extends Phaser.Scene {
       for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) for (let q = 0; q < 4; q++)
         soil.add(`soilq-${c}-${r}-${q}`, 0, c * 32 + (q % 2) * 16, r * 32 + Math.floor(q / 2) * 16, 16, 16);
     }
+    const forage = this.textures.get('forage');
+    FORAGE_ORDER.forEach((id, i) => forage.add(id, 0, i * 32, 0, 32, 32));
     const crops = this.textures.get('crops');
     const rows = [256, 0, 64, 128, 192]; // planted, three growing stages, ripe
     for (const id of CROP_ORDER) {

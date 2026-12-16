@@ -1,9 +1,11 @@
 import { CROP_ORDER } from '../data/crops';
+import { ITEM_ORDER } from '../data/items';
 import { GameState } from '../state/GameState';
 import { isRipe } from './farm';
 import { whereText } from '../data/people';
 import { festivalOn } from './calendar';
 import { canJoin } from './festivals';
+import { findsLeft } from './forage';
 
 /** Up to three gentle suggestions, in the order they are most useful. Never deadlines. */
 export function goals(s: GameState): string[] {
@@ -14,7 +16,7 @@ export function goals(s: GameState): string[] {
   const ripe = planted.filter(isRipe);
   const emptySoil = tilled.filter((p) => !p.crop);
   const seeds = CROP_ORDER.reduce((n, c) => n + s.seeds[c], 0);
-  const produce = CROP_ORDER.reduce((n, c) => n + s.produce[c], 0);
+  const produce = ITEM_ORDER.reduce((n, c) => n + s.produce[c], 0);
 
   const out: string[] = [];
   if (!s.pettedApolloToday) out.push('Say good morning to Apollo by the fire');
@@ -25,7 +27,9 @@ export function goals(s: GameState): string[] {
   if (seeds > 0 && emptySoil.length === 0) out.push('Till soil in the field with your hoe');
   if (seeds > 0 && emptySoil.length > 0) out.push('Plant seeds in your tilled soil');
   if (seeds === 0 && planted.length === 0) out.push('Buy seeds from Rosa at the village shop');
-  const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain')).length;
+  const finds = findsLeft(s);
+  if (finds > 0 && s.stats.daysPlayed >= 1) out.push(`Look for wild finds in the grove and by the pond (${finds} today)`);
+  const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain') && !g.startsWith('Look for wild')).length;
   if (farmGoals === 0) out.push('All done! Go to bed whenever you like');
   const event = eventGoal(s);
   const social = event && canJoin(s) ? undefined : socialGoal(s);

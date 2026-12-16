@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { Audio } from '../audio';
 import { VIEW_H, VIEW_W } from '../config';
-import { CROPS, CROP_ORDER } from '../data/crops';
+import { CROPS } from '../data/crops';
+import { ITEM_ORDER, itemName } from '../data/items';
 import { Held, heldOrder, isSeed } from '../systems/farm';
 import { DialogSpec, EV, Prompt } from '../events';
 import { GameState } from '../state/GameState';
@@ -115,7 +116,7 @@ export class UIScene extends Phaser.Scene {
     mh.on('pointerdown', () => !this.registry.get('modal') && this.game.events.emit(EV.menu));
     c.add(mh);
 
-    const basket = CROP_ORDER.filter((id) => s.produce[id] > 0).map((id) => `${s.produce[id]} ${CROPS[id].name.toLowerCase()}`);
+    const basket = ITEM_ORDER.filter((id) => s.produce[id] > 0).map((id) => `${s.produce[id]} ${itemName(id)}`);
     if (basket.length) {
       const bw = 200;
       // Bottom left, clear of the tool bar however many seed bags it holds.
