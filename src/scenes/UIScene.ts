@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { Audio } from '../audio';
 import { VIEW_H, VIEW_W } from '../config';
 import { CROPS, CROP_ORDER } from '../data/crops';
 import { Held, isSeed } from '../systems/farm';
@@ -211,7 +212,10 @@ export class UIScene extends Phaser.Scene {
       c.add(text(this, x + 40, by + 10, o.label, 17, INK, true));
       const keyLabel = o.key === 'ESC' ? 'Esc' : o.key;
       c.add(text(this, x + w - 40, by + 11, keyLabel, 14, '#8a6a5a', true).setOrigin(1, 0));
-      const pick = () => this.closeDialog(o.onPick);
+      const pick = () => {
+        Audio.get(this.game).sfx('click', 0.45);
+        this.closeDialog(o.onPick);
+      };
       const zone = this.add.zone(x + 24, by, w - 48, btnH).setOrigin(0).setInteractive({ useHandCursor: true });
       zone.on('pointerover', () => draw(true));
       zone.on('pointerout', () => draw(false));

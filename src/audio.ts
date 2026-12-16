@@ -1,3 +1,4 @@
+import type { Sfx } from './scenes/BootScene';
 import Phaser from 'phaser';
 import { SETTINGS_KEY } from './config';
 
@@ -60,6 +61,12 @@ export class Audio {
       this.tweens().add({ targets: snd, volume: vol, duration: 1500 });
       this.ambience.set(key, { snd, vol });
     }
+  }
+
+  /** A short sound effect, very slightly varied in pitch so repeats don't sound robotic. */
+  sfx(key: Sfx, volume = 0.7) {
+    if (this.settings.muted) return;
+    this.game.sound.play(`sfx-${key}`, { volume, detune: (Math.random() - 0.5) * 160 });
   }
 
   get muted() {

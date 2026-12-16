@@ -5,6 +5,8 @@ import { TITLE_BACKDROP } from './WorldScene';
 const A = 'assets/';
 export const MUSIC = ['town_theme', 'early_rain', 'woodland_fantasy', 'warm_fireplace'] as const;
 export const AMBIENCE = ['forest_ambience', 'rain', 'fire'] as const;
+export const SFX = ['till', 'water', 'plant', 'harvest', 'coins', 'door', 'click'] as const;
+export type Sfx = (typeof SFX)[number];
 
 export class BootScene extends Phaser.Scene {
   constructor() {
@@ -34,6 +36,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('house_shop', A + 'house_shop.png');
     for (const a of ['decor', 'village', 'interior']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
     for (const m of [...MUSIC, ...AMBIENCE]) this.load.audio(m, A + `audio/${m}.mp3`);
+    for (const s of SFX) this.load.audio(`sfx-${s}`, A + `audio/sfx/${s}.mp3`);
   }
 
   create() {
@@ -58,6 +61,9 @@ export class BootScene extends Phaser.Scene {
     for (const key of ['soil', 'soil_wet']) {
       const soil = this.textures.get(key);
       for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) soil.add(`soil-${c}-${r}`, 0, c * 32, r * 32, 32, 32);
+      // Quarter frames (top-left, top-right, bottom-left, bottom-right) for quarter-tile autotiling.
+      for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) for (let q = 0; q < 4; q++)
+        soil.add(`soilq-${c}-${r}-${q}`, 0, c * 32 + (q % 2) * 16, r * 32 + Math.floor(q / 2) * 16, 16, 16);
     }
     const crops = this.textures.get('crops');
     const rows = [256, 0, 64, 128, 192]; // planted, three growing stages, ripe

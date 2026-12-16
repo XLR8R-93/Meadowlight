@@ -13,6 +13,12 @@ Meadowlight's code is original. All art and sound comes from free, openly licens
 - **Rain (loopable)** by Ylmir. CC0. https://opengameart.org/content/rain-loopable
 - **Fire Crackling** by AntumDeluge. CC0. https://opengameart.org/content/fire-crackling
 
+## Sound effects
+- **Shovel Sound** by themightyglider (tilling). CC0. https://opengameart.org/content/shovel-sound
+- **40 CC0 water / splash / slime SFX** by rubberduck (watering). CC0. https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+- **50 RPG sound effects** by Kenney (planting, harvesting, coins, doors). CC0. https://opengameart.org/content/50-rpg-sound-effects
+- **51 UI sound effects** by Kenney (clicks). CC0. https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+
 ## Art (Liberated Pixel Cup style)
 - **LPC Tile Atlas** by adrix89 and the LPC contributors (Lanea Zimmerman, Daniel Cook, Casper Nilsson and others). CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-tile-atlas
 - **[LPC] Farming tilesets, magic animations and UI elements** by daneeklu. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-farming-tilesets-magic-animations-and-ui-elements
