@@ -1,5 +1,6 @@
 import { CROPS, CROP_ORDER, CropId, seasonCrops } from '../data/crops';
 import { ITEM_ORDER, itemPrice } from '../data/items';
+import { BuildId, finishBuilding } from './ranch';
 import { festivalOn, seasonOf, Season } from './calendar';
 import { RAIN_CHANCE } from '../config';
 import { GameState, Plot, Weather, plotKey } from '../state/GameState';
@@ -116,6 +117,8 @@ export interface MorningReport {
   weather: Weather;
   /** Set on the first morning of a new season. */
   newSeason?: Season;
+  /** Something Bram finished overnight. */
+  built?: BuildId;
 }
 
 /** Ends the day. Watered crops grow one step. Nothing ever withers. A rainy morning waters everything. */
@@ -143,5 +146,6 @@ export function sleep(s: GameState, random: () => number = Math.random): Morning
   if (s.weather === 'rain') {
     for (const p of Object.values(s.plots)) if (p.tilled && !isRipe(p)) p.watered = true;
   }
-  return { income, grew, ripe, weather: s.weather, newSeason: seasonOf(s.day) !== before ? seasonOf(s.day) : undefined };
+  const built = finishBuilding(s);
+  return { income, grew, ripe, weather: s.weather, built, newSeason: seasonOf(s.day) !== before ? seasonOf(s.day) : undefined };
 }

@@ -35,14 +35,21 @@ export const FORAGE: Record<ForageId, ForageDef> = {
 };
 export const FORAGE_ORDER = Object.keys(FORAGE) as ForageId[];
 
-/** Anything that can sit in her basket: crops she grew or things she found. */
-export type ItemId = CropId | ForageId;
-export const ITEM_ORDER: ItemId[] = [...CROP_ORDER, ...FORAGE_ORDER];
+/** From her animals. */
+export type ProductId = 'egg' | 'milk';
+export const PRODUCTS: Record<ProductId, { name: string; article: string; sellPrice: number }> = {
+  egg: { name: 'Egg', article: 'an', sellPrice: 25 },
+  milk: { name: 'Milk', article: 'some', sellPrice: 45 },
+};
+export const PRODUCT_ORDER: ProductId[] = ['egg', 'milk'];
+
+/** Anything that can sit in her basket: crops she grew, things she found, eggs and milk. */
+export type ItemId = CropId | ForageId | ProductId;
+export const ITEM_ORDER: ItemId[] = [...CROP_ORDER, ...FORAGE_ORDER, ...PRODUCT_ORDER];
 
 export const isCrop = (id: ItemId): id is CropId => id in CROPS;
-export const itemName = (id: ItemId) => (isCrop(id) ? CROPS[id].name : FORAGE[id].name).toLowerCase();
-export const itemPrice = (id: ItemId) => (isCrop(id) ? CROPS[id].sellPrice : FORAGE[id].sellPrice);
-/** "a pumpkin", "some hazelnuts". */
-export const withArticle = (id: ItemId) => `${isCrop(id) ? 'a' : FORAGE[id].article} ${itemName(id)}`;
-/** Texture and frame for an icon of this item. */
-export const itemIcon = (id: ItemId): [string, string] => (isCrop(id) ? ['crops', `${id}-icon`] : ['forage', id]);
+const def = (id: ItemId) => (isCrop(id) ? { ...CROPS[id], article: 'a' } : id in FORAGE ? FORAGE[id as ForageId] : PRODUCTS[id as ProductId]);
+export const itemName = (id: ItemId) => def(id).name.toLowerCase();
+export const itemPrice = (id: ItemId) => def(id).sellPrice;
+/** "a pumpkin", "some hazelnuts", "an egg". */
+export const withArticle = (id: ItemId) => `${def(id).article} ${itemName(id)}`;

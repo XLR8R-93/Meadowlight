@@ -60,6 +60,11 @@ function addFence(props: Prop[], solids: Rect[]) {
   );
 }
 
+/** Kept open for the coop and cow shed Bram can build, east of the field. */
+export const FARMYARD: Rect = { x: 770, y: 96, w: 290, h: 400 };
+export const COOP_AT = { x: 880, y: 290 };
+export const SHED_AT = { x: 975, y: 476 };
+
 export const HOME_DOOR_OUT = { x: 252, y: 304 };
 export const SHOP_DOOR_OUT = { x: 1212, y: 368 };
 
@@ -145,7 +150,7 @@ export function buildOutdoors(): MapDef {
   // Trees: a forest wall around the edge, a grove in the south-east, a few around the farm
   const r = rng(7);
   const keepClear = [...PATHS.map((p) => grow(px(p), 40)), grow(px(FIELD), 72), grow(px(POND), 30),
-    { x: 150, y: 60, w: 260, h: 260 }, { x: 1120, y: 120, w: 400, h: 260 }, { x: 880, y: 760, w: 300, h: 400 }];
+    { x: 150, y: 60, w: 260, h: 260 }, { x: 1120, y: 120, w: 400, h: 260 }, { x: 880, y: 760, w: 300, h: 400 }, FARMYARD];
   const blocked = (x: number, y: number) => keepClear.some((k) => x > k.x && x < k.x + k.w && y > k.y && y < k.y + k.h);
   const placed: Array<{ x: number; y: number }> = [];
   const tryTree = (x: number, y: number, frames: string[], minGap: number) => {

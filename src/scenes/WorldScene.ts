@@ -14,6 +14,8 @@ import { APOLLO_HOME } from '../world/interiors';
 import { NpcId, PEOPLE, PEOPLE_ORDER, spotFor } from '../data/people';
 import { ITEM_ORDER, itemName, withArticle } from '../data/items';
 import { ensureForage, pickForage } from '../systems/forage';
+import { BUILDS, BUILD_ORDER, BuildId, canOrder, collectEggs, eggsWaiting, isBuilt, milk, order, pet } from '../systems/ranch';
+import { COOP_AT, SHED_AT } from '../world/outdoors';
 import { MAX_HEARTS, canGift, cropName, friend, giveGift, hearts, talk } from '../systems/people';
 import { getMap } from '../world/maps';
 import { Face, Hotspot, MapDef, Rect } from '../world/types';
@@ -74,6 +76,8 @@ export class WorldScene extends Phaser.Scene {
   private musicCheck = 0;
   private tall: Phaser.GameObjects.Image[] = [];
   private forageSprites: Phaser.GameObjects.Image[] = [];
+  private animals: Array<{ i: number; sprite: Phaser.GameObjects.Sprite; kind: 'hen' | 'cow'; home: Rect }> = [];
+  private coopRect?: Rect;
   private camX = 0;
   private camY = 0;
   private trueX = 0;
@@ -146,6 +150,7 @@ export class WorldScene extends Phaser.Scene {
       : undefined;
     this.spawnPeople();
     this.spawnForage();
+    this.spawnFarmyard();
 
     this.highlight = this.add.graphics().setDepth(7000);
     this.setupCamera();
@@ -450,6 +455,136 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Whatever Bram has built so far: flower boxes, a bench, the coop and hens, the shed and cow. */
+  private spawnFarmyard() {
+    this.animals = [];
+    this.coopRect = undefined;
+    if (this.titleMode && this.state.farm.built.length === 0) return;
+    if (this.map.id !== 'outdoors') return;
+    const walls = this.physics.add.staticGroup();
+    const wall = (r: Rect) => walls.add(this.add.zone(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h));
+    const winter = this.season === 'Winter';
+    if (isBuilt(this.state, 'flowerboxes') && !winter)
+      [204, 226, 290, 312].forEach((x, i) => this.add.image(x, 292, 'decor', ['flower1', 'flower2', 'flower3', 'flower1'][i]).setOrigin(0.5, 1).setDepth(292));
+    if (isBuilt(this.state, 'garden')) {
+      this.add.image(372, 306, 'village', 'bench').setOrigin(0.5, 1).setDepth(306);
+      wall({ x: 348, y: 290, w: 48, h: 14 });
+      for (const x of [336, 408]) {
+        this.add.image(x, 300, 'village', 'lantern').setOrigin(0.5, 1).setDepth(300).setScale(0.7);
+        addGlow(this, 'lantern', x, 286, this.map, this.state.weather);
+      }
+    }
+    if (isBuilt(this.state, 'coop')) {
+      this.add.image(COOP_AT.x, COOP_AT.y, 'coop').setOrigin(0.5, 1).setDepth(COOP_AT.y);
+      wall({ x: COOP_AT.x - 56, y: COOP_AT.y - 74, w: 112, h: 60 });
+      this.coopRect = { x: COOP_AT.x - 60, y: COOP_AT.y - 100, w: 120, h: 122 };
+    }
+    if (isBuilt(this.state, 'shed')) {
+      this.add.image(SHED_AT.x, SHED_AT.y, 'shed').setOrigin(0.5, 1).setDepth(SHED_AT.y - 40);
+      wall({ x: SHED_AT.x - 66, y: SHED_AT.y - 70, w: 10, h: 60 });
+      wall({ x: SHED_AT.x + 56, y: SHED_AT.y - 70, w: 10, h: 60 });
+      wall({ x: SHED_AT.x - 66, y: SHED_AT.y - 84, w: 132, h: 16 });
+    }
+    walls.refresh();
+    this.physics.add.collider(this.player, walls);
+    this.state.farm.animals.forEach((a, i) => {
+      const home: Rect = a.kind === 'hen'
+        ? { x: COOP_AT.x - 70, y: COOP_AT.y + 14, w: 130, h: 90 }
+        : { x: SHED_AT.x - 36, y: SHED_AT.y - 40, w: 72, h: 10 };
+      const x = home.x + Math.random() * home.w, y = home.y + Math.random() * home.h;
+      const sprite = this.add.sprite(x, y, `${a.kind}_walk`, 8).setDepth(y + 8);
+      if (a.kind === 'cow') sprite.setOrigin(0.5, 0.7);
+      sprite.play(`${a.kind}-eat-down`);
+      const an = { i, sprite, kind: a.kind, home };
+      this.animals.push(an);
+      this.time.delayedCall(Math.random() * 2000, () => this.wander(an));
+    });
+  }
+
+  /** Animals potter about their patch: walk a little, then peck or graze. */
+  private wander(an: WorldScene['animals'][number]) {
+    if (!an.sprite.active) return;
+    const tx = an.home.x + Math.random() * an.home.w, ty = an.home.y + Math.random() * an.home.h;
+    const dx = tx - an.sprite.x, dy = ty - an.sprite.y;
+    const face: Face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+    const speed = an.kind === 'hen' ? 26 : 12;
+    an.sprite.play(`${an.kind}-walk-${face}`, true);
+    this.tweens.add({
+      targets: an.sprite, x: tx, y: ty, duration: (Math.hypot(dx, dy) / speed) * 1000 + 50,
+      onUpdate: () => an.sprite.setDepth(an.sprite.y + 8),
+      onComplete: () => {
+        an.sprite.play(`${an.kind}-eat-${face}`, true);
+        this.time.delayedCall(2500 + Math.random() * 4000, () => this.wander(an));
+      },
+    });
+  }
+
+  private animalAt(x: number, y: number) {
+    return this.animals.find((a) => (a.kind === 'hen'
+      ? Math.abs(a.sprite.x - x) < 16 && Math.abs(a.sprite.y - y) < 16
+      : Math.abs(a.sprite.x - x) < 40 && y > a.sprite.y - 34 && y < a.sprite.y + 42));
+  }
+
+  private useAnimal(i: number) {
+    const a = this.state.farm.animals[i];
+    const an = this.animals.find((x) => x.i === i);
+    if (a.kind === 'cow' && milk(this.state, i)) {
+      pet(this.state, i);
+      Audio.get(this.game).sfx('water', 0.4);
+      this.toast(`You give ${a.name} a scratch and fill a pail of fresh milk.`);
+    } else {
+      pet(this.state, i);
+      this.toast(a.kind === 'hen' ? `${a.name} clucks softly and fluffs up her feathers.` : `${a.name} leans into your hand with a happy low moo.`);
+    }
+    if (an) this.hearts(an.sprite.x, an.sprite.y - (a.kind === 'hen' ? 14 : 34));
+    this.changed();
+  }
+
+  private gatherEggs() {
+    const n = collectEggs(this.state);
+    if (!n) return this.toast('The hens are pecking happily. More eggs tomorrow.');
+    Audio.get(this.game).sfx('harvest', 0.5);
+    this.toast(`You collect ${n === 1 ? 'a warm egg' : `${n} warm eggs`}. Your basket: ${this.basketText()}.`);
+    this.changed();
+  }
+
+  /** Little hearts floating up, as when she pets Apollo. */
+  private hearts(x: number, y: number) {
+    for (let i = 0; i < 3; i++) {
+      const h = this.add.image(x + (i - 1) * 6, y, 'glow').setScale(0.08).setTint(0xff7090).setDepth(7000).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: h, y: y - 20 - i * 4, alpha: 0, duration: 900, delay: i * 120, onComplete: () => h.destroy() });
+    }
+  }
+
+  /** Bram's building list: pay now, he builds it overnight. */
+  private buildMenu() {
+    const rows = BUILD_ORDER.map((id) => {
+      const b = BUILDS[id], st = canOrder(this.state, id);
+      const note = st === 'built' ? ' (built)' : this.state.farm.building?.id === id ? ' (building now)' : '';
+      return `${b.name}, ${b.price}g${note}: ${b.blurb}`;
+    });
+    const busy = this.state.farm.building;
+    const options = BUILD_ORDER.filter((id) => canOrder(this.state, id) === 'ok').map((id, i) => ({
+      label: `Build the ${BUILDS[id].name.toLowerCase()} (${BUILDS[id].price}g)`, key: String(i + 1), onPick: () => this.orderBuild(id),
+    }));
+    this.dialog({
+      title: 'Bram, woodworker',
+      body: `${busy ? `"I'm working on your ${BUILDS[busy.id].name.toLowerCase()}. It'll be ready in the morning."` : '"What shall I build for you? Whatever you pick, I\'ll have it ready by morning."'}\n\nYou have ${this.state.gold}g.\n${rows.join('\n')}`,
+      options: [...options, { label: 'Maybe later', key: 'ESC' }],
+    });
+  }
+
+  private orderBuild(id: BuildId) {
+    if (!order(this.state, id)) return;
+    Audio.get(this.game).sfx('coins', 0.5);
+    this.changed();
+    this.time.delayedCall(180, () => this.dialog({
+      title: 'Bram',
+      body: `"Lovely choice. I'll start right away, so look for your ${BUILDS[id].name.toLowerCase()} tomorrow morning."`,
+      options: [{ label: 'Thank you, Bram', key: 'E' }],
+    }));
+  }
+
   /** Today's wild finds: placed fresh each morning on open ground in the grove and by the pond. */
   private spawnForage() {
     this.forageSprites = [];
@@ -494,7 +629,11 @@ export class WorldScene extends Phaser.Scene {
     const chat = () => this.dialog({
       title: p.name,
       body: `"${r.lines.join(' ')}"\n\n${this.heartRow(id)}`,
-      options: [...this.giftOptions(id), { label: 'Goodbye', key: 'ESC' }],
+      options: [
+        ...this.giftOptions(id),
+        ...(id === 'bram' ? [{ label: 'Ask Bram to build something', key: 'B', onPick: () => this.time.delayedCall(180, () => this.buildMenu()) }] : []),
+        { label: 'Goodbye', key: 'ESC' },
+      ],
     });
     if (!r.scene) return chat();
     const pages = r.scene.pages;
@@ -601,6 +740,17 @@ export class WorldScene extends Phaser.Scene {
       const fest = festivalToday(this.state);
       if (fest && this.map.id === 'outdoors' && canJoin(this.state) && inRect(FESTIVAL_TABLE, x, y))
         return { rect: FESTIVAL_TABLE, label: `Join ${fest.name}`, ready: true, near, colour: GOLD, use: () => this.festival() };
+      const an = this.animalAt(x, y);
+      if (an) {
+        const a = this.state.farm.animals[an.i];
+        const milking = a.kind === 'cow' && a.collectedDay !== this.state.day;
+        const r = an.kind === 'hen' ? { x: an.sprite.x - 14, y: an.sprite.y - 14, w: 28, h: 26 } : { x: an.sprite.x - 34, y: an.sprite.y - 26, w: 68, h: 50 };
+        return { rect: r, label: milking ? `Milk ${a.name}` : `Pat ${a.name}`, ready: true, near, colour: milking ? GOLD : CREAM, use: () => this.useAnimal(an.i) };
+      }
+      if (this.coopRect && inRect(this.coopRect, x, y)) {
+        const n = eggsWaiting(this.state);
+        return { rect: this.coopRect, label: n ? `Collect ${n === 1 ? 'the egg' : `${n} eggs`}` : 'The hens are pecking happily', ready: n > 0, near, colour: n ? GOLD : DIM, use: () => this.gatherEggs() };
+      }
       const fi = this.forageAt(x, y);
       if (fi >= 0) {
         const it = this.state.forage.items[fi];
@@ -921,6 +1071,7 @@ export class WorldScene extends Phaser.Scene {
   private morningLetter(report: MorningReport) {
     const lines = [
       report.newSeason ? `${report.newSeason} has arrived! Rosa has new seeds in the shop.` : '',
+      report.built ? `Bram has finished your ${BUILDS[report.built].name.toLowerCase()}!${report.built === 'coop' ? ' Two hens, Clover and Pip, have moved in.' : report.built === 'shed' ? ' A gentle cow called Buttercup is settling in.' : ''}` : '',
       report.weather === 'rain'
         ? this.season === 'Winter' ? 'Snow is falling softly outside. It melts into your soil, so your crops are watered today.' : 'Rain is drumming softly on the roof. Your crops are watered for you today.'
         : this.season === 'Winter' ? 'Frost on the window, and a pale winter sun.' : 'Sunlight peeks through the curtains.',
@@ -954,6 +1105,7 @@ export class WorldScene extends Phaser.Scene {
         'Tools: 1 hoe, 2 watering can, 3 and up are seed bags. Q or the mouse wheel switches.',
         'Seasons: each one brings new seeds at Rosa\'s. Planted crops keep growing whatever the season.',
         'Festivals: one a season in the square. Esc, then Calendar, shows when.',
+        'Bram can build for your farm: talk to him and pick Ask Bram to build something. Hens lay eggs and the cow gives milk every day.',
         'Wild finds: berries, mushrooms, nuts and flowers turn up in the grove and by the pond each morning. Press E to pick them up, then sell or gift them.',
         'Farming: till soil with the hoe, plant seeds, then water with the can.',
         'Wet soil looks dark. A blue drop means a crop still needs water today.',

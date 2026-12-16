@@ -6,6 +6,7 @@ import { whereText } from '../data/people';
 import { festivalOn } from './calendar';
 import { canJoin } from './festivals';
 import { findsLeft } from './forage';
+import { BUILD_ORDER, cowsToMilk, eggsWaiting } from './ranch';
 
 /** Up to three gentle suggestions, in the order they are most useful. Never deadlines. */
 export function goals(s: GameState): string[] {
@@ -20,6 +21,9 @@ export function goals(s: GameState): string[] {
 
   const out: string[] = [];
   if (!s.pettedApolloToday) out.push('Say good morning to Apollo by the fire');
+  const eggs = eggsWaiting(s);
+  if (eggs) out.push(`Collect ${eggs === 1 ? 'the egg' : `${eggs} eggs`} from the coop`);
+  for (const c of cowsToMilk(s)) out.push(`Milk ${c.name} in the cow shed`);
   if (ripe.length) out.push(`Harvest your ripe crops (${ripe.length})`);
   if (produce) out.push('Put your harvest in the shipping crate');
   if (s.weather === 'rain' && planted.length) out.push('Rain is watering your crops today');
@@ -29,7 +33,9 @@ export function goals(s: GameState): string[] {
   if (seeds === 0 && planted.length === 0) out.push('Buy seeds from Rosa at the village shop');
   const finds = findsLeft(s);
   if (finds > 0 && s.stats.daysPlayed >= 1) out.push(`Look for wild finds in the grove and by the pond (${finds} today)`);
-  const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain') && !g.startsWith('Look for wild')).length;
+  if (s.friends.bram?.met && !s.farm.building && s.farm.built.length < BUILD_ORDER.length && s.gold >= 150)
+    out.push(s.farm.built.length ? 'Bram can build more for your farm' : 'Ask Bram to build something for your farm');
+  const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain') && !g.startsWith('Look for wild') && !g.includes('Bram')).length;
   if (farmGoals === 0) out.push('All done! Go to bed whenever you like');
   const event = eventGoal(s);
   const social = event && canJoin(s) ? undefined : socialGoal(s);

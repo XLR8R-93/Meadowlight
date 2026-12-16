@@ -83,3 +83,7 @@ Also built from the Universal LPC Spritesheet Character Generator: male and fema
 Extra authors for these layers: Manuel Riecke (MrBeast), Joe White, Skorpio, Lanea Zimmerman (Sharm), Carlo Enrico Victoria (Nemisys), Nila122, ElizaWy, JaidynReiman, bluecarrot16, Johannes Sjölund (wulax), Stephen Challener (Redshrike), Matthew Krohn (makrohn).
 Licences: CC-BY-SA 3.0, GPL 3.0, OGA-BY 3.0, CC-BY 3.0 (each layer under one or more of these).
 Sources: http://opengameart.org/content/lpc-clothing-updates, https://opengameart.org/content/lpc-aprons, http://opengameart.org/content/lpc-revised-character-basics, https://opengameart.org/content/lpc-medieval-fantasy-character-sprites, https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles
+
+LPC style farm animals (hens and cow) by Daniel Eddeland (daneeklu), commissioned by tebruno99. CC-BY 3.0 / GPL 2.0. https://opengameart.org/content/lpc-style-farm-animals
+[LPC] Farm (chicken coop and cow shed) by bluecarrot16, Wolthera van Hövell tot Westerflier (TheraHedwig) and Ivan Voirol, commissioned by Rupil. CC-BY 4.0. https://opengameart.org/content/lpc-farm
+Egg and milk icons were drawn for Meadowlight.

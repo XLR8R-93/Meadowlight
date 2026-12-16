@@ -27,6 +27,11 @@ export class BootScene extends Phaser.Scene {
     for (const n of ['bram', 'ivy', 'tobias']) this.load.spritesheet(`${n}_idle`, A + `${n}_idle.png`, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('fence', A + 'fence.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('apollo', A + 'apollo.png', { frameWidth: 32, frameHeight: 32 });
+    // Farm animals: 4 rows (up, left, down, right) of 4 frames.
+    for (const n of ['hen_walk', 'hen_eat']) this.load.spritesheet(n, A + `${n}.png`, { frameWidth: 32, frameHeight: 32 });
+    for (const n of ['cow_walk', 'cow_eat']) this.load.spritesheet(n, A + `${n}.png`, { frameWidth: 128, frameHeight: 128 });
+    for (const n of ['coop', 'shed']) this.load.image(n, A + `${n}.png`);
+    this.load.image('products', A + 'products.png');
     this.load.image('terrain', A + 'terrain.png');
     this.load.image('soil', A + 'soil.png');
     this.load.image('soil_wet', A + 'soil_wet.png');
@@ -70,6 +75,8 @@ export class BootScene extends Phaser.Scene {
       for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) for (let q = 0; q < 4; q++)
         soil.add(`soilq-${c}-${r}-${q}`, 0, c * 32 + (q % 2) * 16, r * 32 + Math.floor(q / 2) * 16, 16, 16);
     }
+    const prod = this.textures.get('products');
+    ['egg', 'milk'].forEach((id, i) => prod.add(id, 0, i * 32, 0, 32, 32));
     const forage = this.textures.get('forage');
     FORAGE_ORDER.forEach((id, i) => forage.add(id, 0, i * 32, 0, 32, 32));
     const crops = this.textures.get('crops');
@@ -143,6 +150,11 @@ export class BootScene extends Phaser.Scene {
       // Tools (thrust rows: up, left, down, right; 8 frames each)
       this.anims.create({ key: `hoe-${dir}`, frames: this.anims.generateFrameNumbers('player_hoe', { frames: [0, 1, 2, 3, 4, 5, 6, 7].map((f) => row * 8 + f) }), frameRate: 16 });
       this.anims.create({ key: `can-${dir}`, frames: this.anims.generateFrameNumbers('player_can', { frames: [1, 4, 5, 5, 5, 4, 1].map((f) => row * 8 + f) }), frameRate: 11 });
+      // Farm animals use the same row order.
+      for (const a of ['hen', 'cow']) {
+        this.anims.create({ key: `${a}-walk-${dir}`, frames: this.anims.generateFrameNumbers(`${a}_walk`, { start: row * 4, end: row * 4 + 3 }), frameRate: a === 'hen' ? 8 : 5, repeat: -1 });
+        this.anims.create({ key: `${a}-eat-${dir}`, frames: this.anims.generateFrameNumbers(`${a}_eat`, { frames: a === 'hen' ? [row * 4, row * 4 + 1, row * 4 + 2, row * 4 + 3] : [row * 4, row * 4 + 1, row * 4 + 2, row * 4 + 3, row * 4 + 2, row * 4 + 3, row * 4 + 2, row * 4 + 1] }), frameRate: a === 'hen' ? 6 : 3, repeat: -1 });
+      }
     });
     this.anims.create({ key: 'rosa-idle', frames: this.anims.generateFrameNumbers('rosa', { start: 4, end: 5 }), frameRate: 1.2, repeat: -1 });
     // Villagers standing and breathing, facing each way (idle rows: up, left, down, right)

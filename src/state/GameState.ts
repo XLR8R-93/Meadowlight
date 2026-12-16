@@ -1,5 +1,6 @@
 import { CROP_ORDER, CropId } from '../data/crops';
 import { ITEM_ORDER, ItemId, ForageId } from '../data/items';
+import type { Animal, BuildId } from '../systems/ranch';
 
 export interface Plot {
   tilled: boolean;
@@ -22,7 +23,7 @@ export interface Friend {
 export type MapId = 'outdoors' | 'home' | 'shop';
 
 export interface GameState {
-  version: 4;
+  version: 5;
   day: number;
   gold: number;
   /** Paid out the next morning, like a shipping bin. */
@@ -42,6 +43,8 @@ export interface GameState {
   family: { spouse?: string; children: string[] };
   /** Festivals she has joined, like "blossom-1" (festival and year). */
   festivals: string[];
+  /** Things Bram has built, the one he is building now, and her animals. */
+  farm: { built: BuildId[]; building?: { id: BuildId; readyDay: number }; animals: Animal[] };
   lastSavedAt: number;
   stats: { harvested: number; shipped: number; daysPlayed: number; foraged?: number };
 }
@@ -60,7 +63,7 @@ export function newGame(now = Date.now()): GameState {
   const seeds = zeroCrops();
   seeds.turnip = 6;
   return {
-    version: 4,
+    version: 5,
     day: 1,
     gold: 100,
     pendingIncome: 0,
@@ -74,6 +77,7 @@ export function newGame(now = Date.now()): GameState {
     friends: {},
     family: { children: [] },
     festivals: [],
+    farm: { built: [], animals: [] },
     lastSavedAt: now,
     stats: { harvested: 0, shipped: 0, daysPlayed: 0 },
   };
@@ -108,7 +112,7 @@ function migrateV1(data: Record<string, unknown>): Partial<GameState> {
   }
   return {
     ...(data as Partial<GameState>),
-    version: 2 as unknown as 4,
+    version: 2 as unknown as 5,
     seeds: seeds as Record<CropId, number>,
     produce: rename(data.produce) as Record<ItemId, number>,
     plots: {},
@@ -125,8 +129,9 @@ export function load(store: Storage, key: string): GameState | null {
     let data = JSON.parse(raw) as Partial<GameState> & Record<string, unknown>;
     if ((data.version as number) === 1) data = migrateV1(data) as typeof data;
     if ((data.version as number) === 2) data = { ...data, version: 3 } as unknown as typeof data; // v2 -> v3 only adds friends and family
-    if ((data.version as number) === 3) data = { ...data, version: 4 } as typeof data; // v3 -> v4 adds seasonal crops and festivals
-    if (data.version !== 4) return null;
+    if ((data.version as number) === 3) data = { ...data, version: 4 } as unknown as typeof data; // v3 -> v4 adds seasonal crops and festivals
+    if ((data.version as number) === 4) data = { ...data, version: 5 } as unknown as typeof data; // v4 -> v5 adds buildings and animals
+    if (data.version !== 5) return null;
     const base = newGame();
     return {
       ...base,
@@ -140,6 +145,7 @@ export function load(store: Storage, key: string): GameState | null {
       family: { ...base.family, ...data.family },
       festivals: data.festivals ?? [],
       forage: data.forage ?? base.forage,
+      farm: { ...base.farm, ...data.farm },
     } as GameState;
   } catch {
     return null;
