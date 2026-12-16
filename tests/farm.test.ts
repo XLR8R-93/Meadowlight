@@ -30,11 +30,11 @@ describe('farming loop', () => {
     expect(actionFor(s, 15, 10, 'can')).toBe('harvest'); // picked by hand with anything held
     apply(s, 15, 10, 'harvest', 'can');
     expect(s.produce.turnip).toBe(1);
-    expect(shipAll(s)).toBe(30);
+    expect(shipAll(s)).toBe(20);
     const gold = s.gold;
     const report = sleep(s, dry);
-    expect(report.income).toBe(30);
-    expect(s.gold).toBe(gold + 30);
+    expect(report.income).toBe(20);
+    expect(s.gold).toBe(gold + 20);
     expect(getPlot(s, 15, 10).tilled).toBe(true);
   });
 
@@ -96,7 +96,7 @@ describe('saving', () => {
       plots: { '15,10': { tilled: true, watered: false, crop: { id: 'strawberry', growth: 2 } } },
       player: { x: 1, y: 2 }, pettedApolloToday: false, lastSavedAt: 0, stats: { harvested: 3, shipped: 1, daysPlayed: 4 } }));
     const s = load(store, 'k')!;
-    expect(s.version).toBe(8);
+    expect(s.version).toBe(9);
     expect(s.day).toBe(5);
     expect(s.seeds.pumpkin).toBe(2);
     expect(s.produce.pumpkin).toBe(2);

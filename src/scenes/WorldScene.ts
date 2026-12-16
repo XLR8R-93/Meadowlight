@@ -15,6 +15,8 @@ import { ITEM_ORDER, itemName, withArticle } from '../data/items';
 import { ensureForage, pickForage } from '../systems/forage';
 import { BUILDS, BUILD_ORDER, BuildId, canOrder, collectEggs, eggsWaiting, isBuilt, milk, order, pet } from '../systems/ranch';
 import { COOP_AT, HEN_RUN, HEN_YARD, PLACES, PLANTER_AT, POND_BENCH, SHED_AT, planterRect } from '../world/outdoors';
+import { DECOR_BY_ID } from '../data/decor';
+import { LOST, type LostId, NPCS, canFulfil, describe, fulfil, lostToFind, pickUpLost } from '../systems/requests';
 import { BLOOM_DAYS, FLOWERS, FLOWER_ORDER, FLOWER_PRICE, SLOTS_PER_PLANTER, boxState, daysToBloom, pickBox, plantBox, slotsOf, stageOf } from '../systems/planters';
 import { discover, exploreHint } from '../systems/places';
 import { answer, isWeddingDay, marry, openQuestion } from '../systems/romance';
@@ -32,7 +34,7 @@ const DIR: Record<Face, [number, number]> = { up: [0, -1], down: [0, 1], left: [
 const FEET = 26; // player sprite centre to feet
 interface Target { rect: Rect; label: string; ready: boolean; near: boolean; colour: number; use: () => void; tile?: { tx: number; ty: number } }
 const HOTSPOT_LABEL: Partial<Record<Hotspot['kind'], string>> = {
-  ship: 'Sell your crops', shop: 'Buy seeds from Rosa', sleep: 'Sleep until morning', note: 'Look', 'apollo-bed': 'Look', bench: 'Use your workbench',
+  ship: 'Sell your crops', shop: 'Buy seeds from Rosa', sleep: 'Sleep until morning', note: 'Look', 'apollo-bed': 'Look', bench: 'Use your workbench', board: 'Read the notice board',
 };
 const CREAM = 0xfff4d8, WATER = 0x7ec8ff, GOLD = 0xffd36a, DIM = 0xb8a898;
 
@@ -86,6 +88,7 @@ export class WorldScene extends Phaser.Scene {
   private forageSprites: Phaser.GameObjects.Image[] = [];
   private animals: Array<{ i: number; sprite: Phaser.GameObjects.Sprite; kind: 'hen' | 'cow'; home: Rect }> = [];
   private coopRect?: Rect;
+  private lostSprites: Array<{ id: LostId; img: Phaser.GameObjects.Image }> = [];
   private planterArt: Phaser.GameObjects.Image[] = [];
   private decor!: Decorator;
   private roomTiles: Array<{ img: Phaser.GameObjects.Image; y: number }> = [];
@@ -165,6 +168,7 @@ export class WorldScene extends Phaser.Scene {
     this.apollo = this.apolloPet?.sprite;
     this.spawnPeople();
     this.spawnForage();
+    this.spawnLost();
     this.spawnFarmyard();
     this.decor = new Decorator({
       scene: this, state: () => this.state, map: () => this.map, player: () => this.player, feet: () => this.feet(), facing: () => this.facing,
@@ -536,7 +540,8 @@ export class WorldScene extends Phaser.Scene {
     this.state.farm.animals.forEach((a, i) => {
       const home: Rect = a.kind === 'hen'
         ? HEN_YARD
-        : { x: SHED_AT.x - 36, y: SHED_AT.y - 40, w: 72, h: 10 };
+        // The cow stands in the open right-hand stall, facing out, so she never pokes through the walls.
+        : { x: SHED_AT.x + 26, y: SHED_AT.y - 14, w: 8, h: 4 };
       const x = home.x + Math.random() * home.w, y = home.y + Math.random() * home.h;
       const sprite = this.add.sprite(x, y, `${a.kind}_walk`, 8).setDepth(y + 8);
       if (a.kind === 'cow') sprite.setOrigin(0.5, 0.7);
@@ -552,7 +557,7 @@ export class WorldScene extends Phaser.Scene {
     if (!an.sprite.active) return;
     const tx = an.home.x + Math.random() * an.home.w, ty = an.home.y + Math.random() * an.home.h;
     const dx = tx - an.sprite.x, dy = ty - an.sprite.y;
-    const face: Face = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+    const face: Face = an.kind === 'cow' ? 'down' : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
     const speed = an.kind === 'hen' ? 26 : 12;
     an.sprite.play(`${an.kind}-walk-${face}`, true);
     this.tweens.add({
@@ -676,8 +681,9 @@ export class WorldScene extends Phaser.Scene {
     const open = openQuestion(this.state, id);
     const chat = () => this.dialog({
       title: p.name,
-      body: `"${r.lines.join(' ')}"\n\n${this.heartRow(id)}${this.stageNote(id)}`,
+      body: `"${r.lines.join(' ')}"${this.requestNote(id)}\n\n${this.heartRow(id)}${this.stageNote(id)}`,
       options: [
+        ...this.requestOptions(id),
         ...this.giftOptions(id),
         ...(open ? [{ label: open.ask!.leads === 'dating' ? `Ask ${p.name} about that walk` : `Tell ${p.name} you're ready to say yes`, key: 'Y', onPick: () => this.time.delayedCall(180, () => this.sayYes(id, open.ask!.leads)) }] : []),
         ...(id === 'mark' ? [{ label: 'Ask Mark to build something', key: 'B', onPick: () => this.time.delayedCall(180, () => this.buildMenu()) }] : []),
@@ -743,6 +749,78 @@ export class WorldScene extends Phaser.Scene {
     });
     Audio.get(this.game).sfx('coins', 0.3);
     show(0);
+  }
+
+  // ---------- neighbours' requests ----------
+
+  private requestNote(id: NpcId) {
+    const o = this.state.requests.open[id];
+    if (!o) return '';
+    const d = describe(o);
+    return canFulfil(this.state, id) ? '' : `\n\n"${d.ask}"`;
+  }
+
+  private requestOptions(id: NpcId) {
+    if (!canFulfil(this.state, id)) return [];
+    const d = describe(this.state.requests.open[id]!);
+    const label = d.lost ? `Give back ${LOST[d.lost].name}` : `Give ${PEOPLE[id].name} ${d.what.replace(/^bring /, '')} (for the request)`;
+    return [{ label, key: 'R', onPick: () => {
+      const res = fulfil(this.state, id);
+      if (!res) return;
+      Audio.get(this.game).sfx('coins', 0.5);
+      this.changed();
+      const got = [res.decor ? `${DECOR_BY_ID[res.decor].name} (waiting in storage: use a workbench to place it)` : '', res.gold ? `${res.gold}g` : ''].filter(Boolean).join(' and ');
+      this.time.delayedCall(180, () => this.dialog({
+        title: PEOPLE[id].name,
+        body: `"${res.thanks}"\n\nYou received ${got}.\n\n${this.heartRow(id)}`,
+        options: [{ label: 'Goodbye', key: 'E' }],
+      }));
+    } }];
+  }
+
+  /** The board in the square: what everyone has asked for, and how she's getting on. */
+  private noticeBoard() {
+    const open = NPCS.filter((n) => this.state.requests.open[n]);
+    const lines = open.map((n) => {
+      const d = describe(this.state.requests.open[n]!);
+      const have = d.lost ? (this.state.requests.carrying.includes(d.lost) ? '  (found it!)' : '') : `  (you have ${Math.min(this.state.produce[d.item!], d.n!)} of ${d.n})`;
+      return `${PEOPLE[n].name}: ${d.title}\n   Please ${d.what}.${have}`;
+    });
+    const done = this.state.requests.done.length;
+    this.dialog({
+      title: 'Village notice board',
+      body: (lines.length ? lines.join('\n') : 'Nothing pinned up today. Neighbours post new notes now and then.')
+        + `\n\nHelp whenever you like: there's never a deadline. Talk to them to hand things over.${done ? `\nRequests you've helped with: ${done}` : ''}`,
+      options: [{ label: 'Close', key: 'E' }],
+    });
+  }
+
+  private spawnLost() {
+    this.lostSprites = [];
+    if (this.titleMode || this.map.id !== 'outdoors') return;
+    for (const id of lostToFind(this.state)) {
+      const l = LOST[id];
+      const img = this.add.image(l.x, l.y, 'furnish', l.frame).setOrigin(0.5, 1).setDepth(l.y).setScale(1.4);
+      this.tweens.add({ targets: img, y: img.y - 1.5, duration: 1000, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.lostSprites.push({ id, img });
+    }
+  }
+
+  private lostAt(x: number, y: number): LostId | undefined {
+    return this.lostSprites.find(({ id }) => Math.abs(LOST[id].x - x) < 20 && y > LOST[id].y - 30 && y < LOST[id].y + 14)?.id;
+  }
+
+  private pickUpLost(id: LostId) {
+    pickUpLost(this.state, id);
+    const i = this.lostSprites.findIndex((l) => l.id === id);
+    if (i >= 0) {
+      const { img } = this.lostSprites.splice(i, 1)[0];
+      this.tweens.add({ targets: img, y: img.y - 18, alpha: 0, duration: 260, onComplete: () => img.destroy() });
+    }
+    Audio.get(this.game).sfx('harvest', 0.5);
+    const owner = NPCS.find((n) => { const o = this.state.requests.open[n]; return o && describe(o).lost === id; });
+    this.toast(`You found ${LOST[id].name}!${owner ? ` Take it back to ${PEOPLE[owner].name}.` : ''}`);
+    this.changed();
   }
 
   /** "Give a pumpkin" and so on, for whatever is in her basket. One gift a day per person. */
@@ -862,6 +940,8 @@ export class WorldScene extends Phaser.Scene {
       const fest = festivalToday(this.state);
       if (fest && this.map.id === 'outdoors' && canJoin(this.state) && inRect(FESTIVAL_TABLE, x, y))
         return { rect: FESTIVAL_TABLE, label: `Join ${fest.name}`, ready: true, near, colour: GOLD, use: () => this.festival() };
+      const lost = this.lostAt(x, y);
+      if (lost) return { rect: { x: LOST[lost].x - 16, y: LOST[lost].y - 22, w: 32, h: 30 }, label: `Pick up ${LOST[lost].name}`, ready: true, near, colour: GOLD, use: () => this.pickUpLost(lost) };
       const box = this.planterAt(x, y);
       if (box !== undefined) return { rect: planterRect(box), label: this.planterLabel(box), ready: true, near, colour: GOLD, use: () => this.usePlanter(box) };
       const an = this.animalAt(x, y);
@@ -986,6 +1066,7 @@ export class WorldScene extends Phaser.Scene {
       case 'shop': return this.openShop();
       case 'sleep': return this.askSleep();
       case 'bench': return this.decor.open();
+      case 'board': return this.noticeBoard();
       case 'note': {
         const lines = this.state.weather === 'rain' && h.rainLines ? h.rainLines : h.lines ?? [];
         return this.toast(lines.join(' '));
@@ -1270,7 +1351,7 @@ export class WorldScene extends Phaser.Scene {
       const r = talk(this.state, 'rosa');
       hello = `"${r.lines.join(' ')}"  ${this.heartRow('rosa')}`;
     }
-    const gifts = (away ? [] : this.giftOptions('rosa')).map((g, i) => ({ ...g, key: String(options.length + i + 1) }));
+    const gifts = (away ? [] : [...this.requestOptions('rosa'), ...this.giftOptions('rosa')]).map((g, i) => ({ ...g, key: g.key === 'R' ? 'R' : String(options.length + i + 1) }));
     this.dialog({ title: away ? "Rosa's shop" : 'Rosa', body: `${hello}\n\nYou have ${this.state.gold}g.\n${lines.join('\n')}`, options: [...options, ...gifts, { label: 'Goodbye', key: 'ESC' }] });
   }
 

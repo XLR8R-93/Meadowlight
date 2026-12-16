@@ -11,10 +11,10 @@ export interface BuildDef {
 }
 
 export const BUILDS: Record<BuildId, BuildDef> = {
-  flowerboxes: { id: 'flowerboxes', name: 'Flower planters', price: 150, blurb: 'Two wooden planter boxes by your door, for growing flowers.' },
-  garden: { id: 'garden', name: 'Pond bench and lanterns', price: 250, blurb: 'A bench looking over the pond, lit warm at night.' },
-  coop: { id: 'coop', name: 'Chicken coop', price: 600, blurb: 'A snug thatched coop with two hens. Fresh eggs every morning.' },
-  shed: { id: 'shed', name: 'Cow shed', price: 1200, blurb: 'A cosy open shed and a gentle cow. Fresh milk every day.' },
+  flowerboxes: { id: 'flowerboxes', name: 'Flower planters', price: 300, blurb: 'Two wooden planter boxes by your door, for growing flowers.' },
+  garden: { id: 'garden', name: 'Pond bench and lanterns', price: 500, blurb: 'A bench looking over the pond, lit warm at night.' },
+  coop: { id: 'coop', name: 'Chicken coop', price: 1500, blurb: 'A snug thatched coop with two hens. Fresh eggs every morning.' },
+  shed: { id: 'shed', name: 'Cow shed', price: 3000, blurb: 'A cosy open shed and a gentle cow. Fresh milk every day.' },
 };
 export const BUILD_ORDER: BuildId[] = ['flowerboxes', 'garden', 'coop', 'shed'];
 

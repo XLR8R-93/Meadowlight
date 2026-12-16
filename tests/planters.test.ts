@@ -52,7 +52,7 @@ describe('workbench', () => {
     delete s.planters;
     const m = new Map([['k', JSON.stringify(s)]]);
     const st = load({ getItem: (k) => m.get(k) ?? null, setItem: () => {}, removeItem: () => {} }, 'k')!;
-    expect(st.version).toBe(8);
+    expect(st.version).toBe(9);
     expect(st.planters).toHaveLength(4);
     expect(st.home.placed.some((p) => p.x === 11 && p.y === 3)).toBe(false);
     expect(st.home.placed.some((p) => p.map === 'outdoors' && p.x === 11 && p.y === 7)).toBe(false);

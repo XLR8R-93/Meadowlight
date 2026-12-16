@@ -1,3 +1,4 @@
+import { LOST, NPCS, canFulfil, describe, lostToFind } from './requests';
 import { daysUntilBaby } from './family';
 import { exploreHint } from './places';
 import { CROP_ORDER } from '../data/crops';
@@ -38,9 +39,12 @@ export function goals(s: GameState): string[] {
   if (seeds === 0 && planted.length === 0) out.push('Buy seeds from Rosa at the village shop');
   const finds = findsLeft(s);
   if (finds > 0 && s.stats.daysPlayed >= 1) out.push(`Look for wild finds in the grove and by the pond (${finds} today)`);
-  if (s.friends.mark?.met && !s.farm.building && s.farm.built.length < BUILD_ORDER.length && s.gold >= 150)
+  if (s.friends.mark?.met && !s.farm.building && s.farm.built.length < BUILD_ORDER.length && s.gold >= 300)
     out.push(s.farm.built.length ? 'Mark can build more for your farm' : 'Ask Mark to build something for your farm');
-  const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain') && !g.startsWith('Look for wild') && !g.includes('Mark')).length;
+  const req = requestGoal(s);
+  // Something ready to hand over goes near the top; looking for things waits until there's room.
+  if (req) (req.startsWith('Take') ? out.splice(s.pettedApolloToday ? 0 : 1, 0, req) : out.push(req));
+  const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain') && !g.startsWith('Look for wild') && !g.includes('Mark') && g !== req).length;
   const event = eventGoal(s);
   const social = event && (canJoin(s) || isWeddingDay(s)) ? undefined : socialGoal(s);
   // Bedtime always comes last: it is the end of the day.
@@ -80,4 +84,17 @@ function socialGoal(s: GameState): string | undefined {
   }
   const talkedToday = Object.values(s.friends).some((f) => f.talkedDay === s.day);
   return talkedToday ? undefined : 'Say hello to a neighbour';
+}
+
+/** A neighbour's request: hand it over if she can, else a gentle pointer to the board. */
+function requestGoal(s: GameState): string | undefined {
+  for (const n of NPCS) {
+    if (!canFulfil(s, n)) continue;
+    const d = describe(s.requests.open[n]!);
+    return d.lost ? `Take ${LOST[d.lost].name} back to ${PEOPLE[n].name}` : `Take ${d.what.replace(/^bring /, '')} to ${PEOPLE[n].name}`;
+  }
+  const lost = lostToFind(s)[0];
+  if (lost) return `Look for ${LOST[lost].name}, ${LOST[lost].where}`;
+  if (NPCS.some((n) => s.requests.open[n])) return 'Neighbours have notes on the village notice board';
+  return undefined;
 }

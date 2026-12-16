@@ -1,3 +1,4 @@
+import { refreshRequests } from './requests';
 import { CROPS, CROP_ORDER, CropId, seasonCrops } from '../data/crops';
 import { ITEM_ORDER, ItemId, itemPrice } from '../data/items';
 import { carryWedding, morningGift } from './romance';
@@ -154,5 +155,6 @@ export function sleep(s: GameState, random: () => number = Math.random): Morning
   const built = finishBuilding(s);
   const gift = morningGift(s, random);
   carryWedding(s);
+  refreshRequests(s, random);
   return { income, grew, ripe, weather: s.weather, built, gift, newSeason: seasonOf(s.day) !== before ? seasonOf(s.day) : undefined };
 }

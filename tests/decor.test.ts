@@ -23,7 +23,7 @@ describe('decorating', () => {
     const s = newGame();
     s.gold = 500;
     expect(buy(s, 'armchair')).toBe(true);
-    expect(s.gold).toBe(410);
+    expect(s.gold).toBe(365);
     expect(canPlaceIndoors(s, DECOR_BY_ID.armchair, 10, 7)).toBe('ok');
     const p = place(s, 'armchair', 'home', 10, 7)!;
     expect(s.home.stored.armchair).toBeUndefined();
@@ -52,7 +52,7 @@ describe('decorating', () => {
 
   it('wallpaper and floors are bought once, then free to switch', () => {
     const s = newGame();
-    s.gold = 130;
+    s.gold = 190;
     expect(setFinish(s, 'wall', 'sage')).toBe('bought');
     expect(s.gold).toBe(10);
     expect(setFinish(s, 'wall', 'plain')).toBe('switched');

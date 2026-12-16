@@ -23,18 +23,18 @@ const c = (id: CropId, name: string, season: Season, days: number, seedPrice: nu
   ({ id, name, season, days, seedPrice, sellPrice, sheetCol });
 
 export const CROPS: Record<CropId, CropDef> = {
-  turnip: c('turnip', 'Turnip', 'Spring', 3, 10, 30, 10),
-  radish: c('radish', 'Radish', 'Spring', 3, 12, 36, 8),
-  carrot: c('carrot', 'Carrot', 'Spring', 4, 15, 48, 6),
-  tomato: c('tomato', 'Tomato', 'Summer', 4, 18, 55, 19),
-  corn: c('corn', 'Corn', 'Summer', 5, 22, 72, 31),
-  melon: c('melon', 'Melon', 'Summer', 7, 35, 125, 23),
-  beet: c('beet', 'Beetroot', 'Autumn', 3, 12, 38, 9),
-  squash: c('squash', 'Squash', 'Autumn', 5, 20, 68, 28),
-  pumpkin: c('pumpkin', 'Pumpkin', 'Autumn', 6, 25, 95, 27),
-  parsnip: c('parsnip', 'Parsnip', 'Winter', 3, 12, 36, 7),
-  leek: c('leek', 'Leek', 'Winter', 4, 15, 50, 12),
-  cabbage: c('cabbage', 'Cabbage', 'Winter', 5, 20, 66, 5),
+  turnip: c('turnip', 'Turnip', 'Spring', 3, 10, 20, 10),
+  radish: c('radish', 'Radish', 'Spring', 3, 12, 24, 8),
+  carrot: c('carrot', 'Carrot', 'Spring', 4, 15, 32, 6),
+  tomato: c('tomato', 'Tomato', 'Summer', 4, 18, 38, 19),
+  corn: c('corn', 'Corn', 'Summer', 5, 22, 48, 31),
+  melon: c('melon', 'Melon', 'Summer', 7, 35, 80, 23),
+  beet: c('beet', 'Beetroot', 'Autumn', 3, 12, 25, 9),
+  squash: c('squash', 'Squash', 'Autumn', 5, 20, 44, 28),
+  pumpkin: c('pumpkin', 'Pumpkin', 'Autumn', 6, 25, 58, 27),
+  parsnip: c('parsnip', 'Parsnip', 'Winter', 3, 12, 24, 7),
+  leek: c('leek', 'Leek', 'Winter', 4, 15, 32, 12),
+  cabbage: c('cabbage', 'Cabbage', 'Winter', 5, 20, 44, 5),
 };
 
 export const CROP_ORDER: CropId[] = Object.keys(CROPS) as CropId[];

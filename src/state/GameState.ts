@@ -1,5 +1,6 @@
 import { clearFixedSpots, newHome } from '../systems/decor';
 import { emptyPlanters, type Bloom } from '../systems/planters';
+import { newRequests, type RequestState } from '../systems/requests';
 import { CROP_ORDER, CropId } from '../data/crops';
 import { ITEM_ORDER, ItemId, ForageId } from '../data/items';
 import type { Animal, BuildId } from '../systems/ranch';
@@ -46,7 +47,7 @@ export interface Romance {
 }
 
 export interface GameState {
-  version: 8;
+  version: 9;
   day: number;
   gold: number;
   /** Paid out the next morning, like a shipping bin. */
@@ -86,6 +87,8 @@ export interface GameState {
   places: string[];
   /** Flowers in the two planter boxes by her door (two each). */
   planters: Array<Bloom | null>;
+  /** Little requests from the neighbours: what's open, what's done, lost things she's carrying. */
+  requests: RequestState;
   lastSavedAt: number;
   stats: { harvested: number; shipped: number; daysPlayed: number; foraged?: number };
 }
@@ -104,7 +107,7 @@ export function newGame(now = Date.now()): GameState {
   const seeds = zeroCrops();
   seeds.turnip = 6;
   return {
-    version: 8,
+    version: 9,
     day: 1,
     gold: 100,
     pendingIncome: 0,
@@ -121,6 +124,7 @@ export function newGame(now = Date.now()): GameState {
     farm: { built: [], animals: [] },
     places: [],
     planters: emptyPlanters(),
+    requests: newRequests(),
     home: newHome(),
     lastSavedAt: now,
     stats: { harvested: 0, shipped: 0, daysPlayed: 0 },
@@ -156,7 +160,7 @@ function migrateV1(data: Record<string, unknown>): Partial<GameState> {
   }
   return {
     ...(data as Partial<GameState>),
-    version: 2 as unknown as 8,
+    version: 2 as unknown as 9,
     seeds: seeds as Record<CropId, number>,
     produce: rename(data.produce) as Record<ItemId, number>,
     plots: {},
@@ -180,7 +184,8 @@ export function load(store: Storage, key: string): GameState | null {
     if ((data.version as number) === 5) data = { ...data, version: 6, places: [] } as unknown as typeof data; // v5 -> v6 adds places found
     if ((data.version as number) === 6) data = { ...data, version: 7 } as unknown as typeof data; // v6 -> v7 adds home decor and children
     if ((data.version as number) === 7) data = { ...data, version: 8 } as unknown as typeof data; // v7 -> v8 adds flower planters and workbenches
-    if (data.version !== 8) return null;
+    if ((data.version as number) === 8) data = { ...data, version: 9 } as unknown as typeof data; // v8 -> v9 adds neighbours' requests
+    if (data.version !== 9) return null;
     const base = newGame();
     const st = {
       ...base,
@@ -198,6 +203,7 @@ export function load(store: Storage, key: string): GameState | null {
       places: data.places ?? [],
       home: { ...base.home, ...data.home },
       planters: data.planters ?? emptyPlanters(),
+      requests: { ...newRequests(), ...data.requests },
     } as GameState;
     clearFixedSpots(st);
     return st;

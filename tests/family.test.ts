@@ -58,7 +58,7 @@ describe('saves from before Mark', () => {
     delete old.home;
     const m = new Map<string, string>([['k', JSON.stringify(old)]]);
     const s = load({ getItem: (k) => m.get(k) ?? null, setItem: () => {}, removeItem: () => {} }, 'k')!;
-    expect(s.version).toBe(8);
+    expect(s.version).toBe(9);
     expect(s.friends.mark.points).toBe(300);
     expect(s.family.romance?.id).toBe('mark');
     expect(s.location.map).toBe('mark_home');

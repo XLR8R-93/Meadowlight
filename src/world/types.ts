@@ -23,7 +23,7 @@ export interface Prop {
   depth?: number;
 }
 
-export type HotspotKind = 'door' | 'ship' | 'shop' | 'sleep' | 'note' | 'apollo-bed' | 'bench';
+export type HotspotKind = 'door' | 'ship' | 'shop' | 'sleep' | 'note' | 'apollo-bed' | 'bench' | 'board';
 
 export interface Hotspot {
   kind: HotspotKind;

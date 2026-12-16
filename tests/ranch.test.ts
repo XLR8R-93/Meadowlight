@@ -9,9 +9,9 @@ const mem = () => { const m = new Map<string, string>(); return { getItem: (k: s
 describe('Mark builds things', () => {
   it('one job at a time, paid up front, ready next morning', () => {
     const s = newGame();
-    s.gold = 2000;
+    s.gold = 5000;
     expect(order(s, 'coop')).toBe(true);
-    expect(s.gold).toBe(1400);
+    expect(s.gold).toBe(3500);
     expect(canOrder(s, 'shed')).toBe('busy');
     const r = sleep(s, () => 0.9);
     expect(r.built).toBe('coop');

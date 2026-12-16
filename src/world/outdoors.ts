@@ -194,6 +194,9 @@ export function buildOutdoors(): MapDef {
     add(prop('village', 'lamp_post', tx * T + 16, 16 * T + 10, { glows: [{ kind: 'lantern', x: tx * T + 16, y: 16 * T - 92 }] }));
   }
   add(prop('village', 'lamp_post', 36 * T, 12 * T - 6, { glows: [{ kind: 'lantern', x: 36 * T, y: 12 * T - 108 }] }));
+  // The village notice board, where neighbours pin little requests.
+  const board = add(prop('village', 'sign_board', 44 * T + 16, 12 * T + 24));
+  hotspots.push({ kind: 'board', rect: grow(board.solid ?? { x: 44 * T, y: 12 * T, w: 32, h: 24 }, 12) });
   add(prop('village', 'fountain', 41 * T + 16, 15 * T + 8), ['Coins glint at the bottom of the fountain.', 'Someone in this village makes a lot of wishes.']);
   add(prop('village', 'well', 34 * T, 13 * T), ['You peer into the old well.', 'Far below, something glimmers like a star.']);
   add(prop('village', 'bench', 41 * T + 16, 13 * T - 2));
