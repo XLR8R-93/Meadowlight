@@ -1,6 +1,6 @@
 import { GameState } from '../state/GameState';
 
-/** Things Bram can build for her. Ordered today, ready the next morning. */
+/** Things Mark can build for her. Ordered today, ready the next morning. */
 export type BuildId = 'flowerboxes' | 'garden' | 'coop' | 'shed';
 
 export interface BuildDef {
@@ -49,7 +49,7 @@ export function order(s: GameState, id: BuildId): boolean {
   return true;
 }
 
-/** Call each morning: finishes whatever Bram was building and brings any new animals home. */
+/** Call each morning: finishes whatever Mark was building and brings any new animals home. */
 export function finishBuilding(s: GameState): BuildId | undefined {
   const b = s.farm.building;
   if (!b || s.day < b.readyDay) return undefined;

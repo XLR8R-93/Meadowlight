@@ -1,3 +1,4 @@
+import { daysUntilBaby } from './family';
 import { exploreHint } from './places';
 import { CROP_ORDER } from '../data/crops';
 import { ITEM_ORDER } from '../data/items';
@@ -37,9 +38,9 @@ export function goals(s: GameState): string[] {
   if (seeds === 0 && planted.length === 0) out.push('Buy seeds from Rosa at the village shop');
   const finds = findsLeft(s);
   if (finds > 0 && s.stats.daysPlayed >= 1) out.push(`Look for wild finds in the grove and by the pond (${finds} today)`);
-  if (s.friends.bram?.met && !s.farm.building && s.farm.built.length < BUILD_ORDER.length && s.gold >= 150)
-    out.push(s.farm.built.length ? 'Bram can build more for your farm' : 'Ask Bram to build something for your farm');
-  const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain') && !g.startsWith('Look for wild') && !g.includes('Bram')).length;
+  if (s.friends.mark?.met && !s.farm.building && s.farm.built.length < BUILD_ORDER.length && s.gold >= 150)
+    out.push(s.farm.built.length ? 'Mark can build more for your farm' : 'Ask Mark to build something for your farm');
+  const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain') && !g.startsWith('Look for wild') && !g.includes('Mark')).length;
   const event = eventGoal(s);
   const social = event && (canJoin(s) || isWeddingDay(s)) ? undefined : socialGoal(s);
   // Bedtime always comes last: it is the end of the day.
@@ -62,14 +63,16 @@ function eventGoal(s: GameState): string | undefined {
   if (today && canJoin(s)) return `Join ${today.name} at the fountain`;
   const tomorrow = festivalOn(s.day + 1);
   if (tomorrow) return `${tomorrow.name} is tomorrow in the square`;
+  const baby = daysUntilBaby(s);
+  if (baby !== undefined) return baby <= 1 ? 'Your baby is coming tomorrow morning!' : `Your baby is on the way: ${baby} days to go`;
   return undefined;
 }
 
-/** One friendly nudge from day 2, when Bram is home. */
+/** One friendly nudge from day 2, when Mark is home. */
 function socialGoal(s: GameState): string | undefined {
   if (s.day < 2) return undefined;
-  if (!s.friends.bram?.met)
-    return `Meet Bram ${whereText('bram', s.day, s.weather, s.family.romance)}`;
+  if (!s.friends.mark?.met)
+    return `Meet Mark ${whereText('mark', s.day, s.weather, s.family.romance)}`;
   const r = s.family.romance;
   if (r && s.friends[r.id]?.talkedDay !== s.day) {
     const where = whereText(r.id as NpcId, s.day, s.weather, r);

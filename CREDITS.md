@@ -33,9 +33,11 @@ Meadowlight's code is original. All art and sound comes from free, openly licens
 - **LPC style farm animals** (hens and cow) by Daniel Eddeland (daneeklu), commissioned by tebruno99. CC-BY 3.0 / GPL 2.0. https://opengameart.org/content/lpc-style-farm-animals
 - **[LPC] Farm** (chicken coop, cow shed, beehives, haystack and mill wheel) by bluecarrot16, Wolthera van Hövell tot Westerflier (TheraHedwig) and Ivan Voirol, commissioned by Rupil. CC-BY 4.0. https://opengameart.org/content/lpc-farm
 - Egg and milk icons were drawn for Meadowlight.
+- **LPC Tile Atlas2** (furniture, cherry trees, bird bath, rowboat, curtains, vases) by adrix89 and the LPC contributors. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-tile-atlas2
+- Rugs, the garden pond frame and the cradle were drawn for Meadowlight (the pond uses LPC water tiles).
 - **[LPC] Medieval Village Decorations** (market stalls, shelters, well, wheelbarrow, logs) by bluecarrot16 and others. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-medieval-village-decorations
 
-## Characters (the player and Rosa)
+## Characters (the player, the villagers and the children)
 Built from the Universal LPC Spritesheet Character Generator layers (body, heads, eyes, hair, boots, skirt, shirt, apron).
 https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator
 

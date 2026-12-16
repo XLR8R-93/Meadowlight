@@ -2,8 +2,9 @@ import type { ItemId } from './items';
 import type { Face } from '../world/types';
 import type { MapId, Romance, Weather } from '../state/GameState';
 import { festivalOn } from '../systems/calendar';
+import { SPOUSE_TILE, tileFeet } from '../world/homeLayout';
 
-export type NpcId = 'bram' | 'ivy' | 'tobias' | 'rosa';
+export type NpcId = 'mark' | 'ivy' | 'tobias' | 'rosa';
 
 export interface Spot {
   map: MapId;
@@ -37,7 +38,7 @@ export interface PersonDef {
   sprite: string;
   loves: ItemId[];
   likes: ItemId[];
-  /** Where they are today. Null means they are away (only Bram on day 1). */
+  /** Where they are today. Null means they are away (only Mark on day 1). */
   where(day: number, weather: Weather): Spot | null;
   /** 1 to 3 lines per chat, grouped by how close they are: [strangers, friends, close]. */
   chats: [string[], string[], string[]];
@@ -49,7 +50,7 @@ export interface PersonDef {
 }
 
 // Outdoor spots (feet positions on the outdoor map)
-const BRAM_YARD: Spot = { map: 'outdoors', x: 1470, y: 414, face: 'left' };
+const MARK_YARD: Spot = { map: 'outdoors', x: 1470, y: 414, face: 'left' };
 const OAK_CLEARING: Spot = { map: 'outdoors', x: 1112, y: 1010, face: 'left' };
 const POND_EDGE: Spot = { map: 'outdoors', x: 312, y: 752, face: 'left' };
 const FOUNTAIN: Spot = { map: 'outdoors', x: 1236, y: 452, face: 'right' };
@@ -58,7 +59,7 @@ const IVY_GARDEN: Spot = { map: 'outdoors', x: 1560, y: 420, face: 'right' };
 const LAKE_PIER: Spot = { map: 'outdoors', x: 2064, y: 1222, face: 'left' };
 // At home, inside their own cottages
 const AT_HOME: Record<NpcId, Spot> = {
-  bram: { map: 'bram_home', x: 196, y: 176, face: 'left' },
+  mark: { map: 'mark_home', x: 196, y: 176, face: 'left' },
   ivy: { map: 'ivy_home', x: 112, y: 200, face: 'right' },
   tobias: { map: 'tobias_home', x: 200, y: 150, face: 'left' },
   rosa: { map: 'rosa_home', x: 176, y: 140, face: 'down' },
@@ -68,18 +69,18 @@ const SHOP_LEFT: Spot = { map: 'shop', x: 56, y: 190, face: 'right' };
 const SHOP_RIGHT: Spot = { map: 'shop', x: 236, y: 184, face: 'left' };
 
 export const PEOPLE: Record<NpcId, PersonDef> = {
-  bram: {
-    id: 'bram',
-    name: 'Bram',
+  mark: {
+    id: 'mark',
+    name: 'Mark',
     about: 'Woodworker. Lives in the stone cottage east of the square.',
     suitor: true,
-    sprite: 'bram',
+    sprite: 'mark',
     loves: ['pumpkin', 'corn', 'hazelnuts'],
     likes: ['carrot', 'squash', 'leek', 'pinecone', 'raspberries'],
-    where: (day, weather) => (day === 1 ? null : weather === 'rain' ? (day % 2 === 0 ? SHOP_RIGHT : AT_HOME.bram) : day % 3 === 0 ? OAK_CLEARING : BRAM_YARD),
+    where: (day, weather) => (day === 1 ? null : weather === 'rain' ? (day % 2 === 0 ? SHOP_RIGHT : AT_HOME.mark) : day % 3 === 0 ? OAK_CLEARING : MARK_YARD),
     chats: [
       [
-        "Oh! You must be the one who took on the old farm. I'm Bram.",
+        "Oh! You must be the one who took on the old farm. I'm Mark.",
         'I make chairs, mostly. And the odd birdhouse, when the wood asks for it.',
         "Your fence is holding up well. I built it for the last farmer, years ago.",
         "Good morning. I'm off to find some fallen oak, if the grove has any to spare.",
@@ -116,57 +117,57 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     scenes: [
       {
         hearts: 2,
-        id: 'bram-carving',
-        title: 'Bram',
+        id: 'mark-carving',
+        title: 'Mark',
         pages: [
-          'Bram turns something small over in his hands, then holds it out to you.',
+          'Mark turns something small over in his hands, then holds it out to you.',
           'It is a little wooden dog, ears up, tail mid-wag. "It is meant to be Apollo," he says. "The tail took three tries."',
           'You thank him, and he looks very pleased, and then very interested in his boots.',
         ],
       },
       {
         hearts: 4,
-        id: 'bram-oak',
-        title: 'Bram',
+        id: 'mark-oak',
+        title: 'Mark',
         pages: [
-          '"Can I show you something?" Bram leads you to the old oak in the grove.',
+          '"Can I show you something?" Mark leads you to the old oak in the grove.',
           'Low on the trunk, half hidden by moss, someone carved two initials long ago. "My grandparents," he says. "They met right here."',
           'You stand together for a while, listening to the leaves, neither of you in any hurry to leave.',
         ],
       },
       {
         hearts: 6,
-        id: 'bram-walk',
-        title: 'Bram',
+        id: 'mark-walk',
+        title: 'Mark',
         pages: [
-          'Bram is waiting by the gate with his hands in his pockets, as if he happened to be passing. He was not.',
+          'Mark is waiting by the gate with his hands in his pockets, as if he happened to be passing. He was not.',
           '"I wondered," he says, then starts again. "Would you walk with me some evening? Just the two of us. Properly, I mean."',
         ],
         ask: { question: 'What do you say?', yes: "I'd love to", no: "Let's stay friends for now", leads: 'dating' },
       },
       {
         hearts: 8,
-        id: 'bram-rain',
+        id: 'mark-rain',
         needs: 'dating',
-        title: 'Bram',
+        title: 'Mark',
         pages: [
-          'A sudden shower catches you both on the road. Bram pulls off his coat and holds it over your heads.',
+          'A sudden shower catches you both on the road. Mark pulls off his coat and holds it over your heads.',
           'You run, laughing, all the way to his workshop porch. He is soaked. He does not seem to mind at all.',
           '"I would build you a hundred roofs," he says quietly, "if it meant more days like this one."',
         ],
       },
       {
         hearts: 10,
-        id: 'bram-ring',
+        id: 'mark-ring',
         needs: 'dating',
-        title: 'Bram',
+        title: 'Mark',
         pages: [
-          'Bram asks you to meet him at the old oak. The evening light is gold through the leaves.',
+          'Mark asks you to meet him at the old oak. The evening light is gold through the leaves.',
           'Beneath his grandparents\' initials, there is a fresh carving: yours and his.',
           'He opens his hand. Inside is a ring, carved from a fallen branch of the oak and polished until it shines.',
           '"I don\'t have fancy words," he says. "Only this: I want every season with you. Will you marry me?"',
         ],
-        ask: { question: 'Will you marry Bram?', yes: 'Yes, with all my heart', no: 'Not yet', leads: 'engaged' },
+        ask: { question: 'Will you marry Mark?', yes: 'Yes, with all my heart', no: 'Not yet', leads: 'engaged' },
       },
     ],
   },
@@ -180,8 +181,8 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
     likes: ['turnip', 'radish', 'tomato', 'sunflower'],
     where: (day, weather) => (weather === 'rain' ? (day % 2 === 0 ? AT_HOME.ivy : SHOP_LEFT) : day % 4 === 3 ? IVY_GARDEN : day % 2 === 0 ? MEADOW_FLOWERS : FOUNTAIN),
     chats: [
-      ["Hi! I'm Ivy. I do the flowers around here. Welcome to Meadowlight!", 'If you ever need gossip, I have plenty. Mostly about Bram.', 'The daisies by the fountain open earliest. I check on them every morning.'],
-      ['Rosa says your turnips are the best she has seen in years. High praise!', 'I pressed some violets for you. Well, I meant to. They are still in my book.', 'Bram asked me what flowers you like. I did not tell him. Yet.'],
+      ["Hi! I'm Ivy. I do the flowers around here. Welcome to Meadowlight!", 'If you ever need gossip, I have plenty. Mostly about Mark.', 'The daisies by the fountain open earliest. I check on them every morning.'],
+      ['Rosa says your turnips are the best she has seen in years. High praise!', 'I pressed some violets for you. Well, I meant to. They are still in my book.', 'Mark asked me what flowers you like. I did not tell him. Yet.'],
       ['You are my favourite neighbour. Do not tell Rosa.', 'Come by the meadow later. The light there is perfect today.'],
     ],
     rain: ['My flowers are drinking it all up! I am drinking tea.', "Rain days are Rosa's days. She makes the best ginger biscuits."],
@@ -231,18 +232,18 @@ const FESTIVAL_SPOTS: Record<NpcId, Spot> = {
   ivy: { map: 'outdoors', x: 1262, y: 470, face: 'right' },
   rosa: { map: 'outdoors', x: 1290, y: 528, face: 'up' },
   tobias: { map: 'outdoors', x: 1360, y: 528, face: 'up' },
-  bram: { map: 'outdoors', x: 1392, y: 476, face: 'left' },
+  mark: { map: 'outdoors', x: 1392, y: 476, face: 'left' },
 };
 
 /** On her wedding day everyone gathers under the old oak. */
 const WEDDING_SPOTS: Record<NpcId, Spot> = {
-  bram: { map: 'outdoors', x: 1088, y: 1006, face: 'left' },
+  mark: { map: 'outdoors', x: 1088, y: 1006, face: 'left' },
   ivy: { map: 'outdoors', x: 960, y: 1046, face: 'up' },
   rosa: { map: 'outdoors', x: 1000, y: 1054, face: 'up' },
   tobias: { map: 'outdoors', x: 1040, y: 1058, face: 'up' },
 };
 /** Her husband at home, by the table. */
-const HOME_SPOT: Spot = { map: 'home', x: 226, y: 214, face: 'left' };
+const HOME_SPOT: Spot = { map: 'home', ...tileFeet(SPOUSE_TILE), face: 'left' };
 
 /** Where someone is today: their usual routine, the square on a festival day, or the oak on her wedding day. */
 export function spotFor(id: NpcId, day: number, weather: Weather, romance?: Romance): Spot | null {
@@ -252,7 +253,7 @@ export function spotFor(id: NpcId, day: number, weather: Weather, romance?: Roma
   return PEOPLE[id].where(day, weather);
 }
 
-export const PEOPLE_ORDER: NpcId[] = ['bram', 'ivy', 'tobias', 'rosa'];
+export const PEOPLE_ORDER: NpcId[] = ['mark', 'ivy', 'tobias', 'rosa'];
 
 /** Where to look for someone today, in words for the journal. */
 export function whereText(id: NpcId, day: number, weather: Weather, romance?: Romance): string {
@@ -262,8 +263,8 @@ export function whereText(id: NpcId, day: number, weather: Weather, romance?: Ro
   if (!spot) return 'away';
   if (festivalOn(day)) return 'at the festival in the square';
   if (spot === OAK_CLEARING) return 'by the old oak';
-  if (spot === BRAM_YARD) return 'outside his cottage';
-  if (spot === AT_HOME[id]) return id === 'bram' || id === 'tobias' ? 'at his cottage' : 'at her cottage';
+  if (spot === MARK_YARD) return 'outside his cottage';
+  if (spot === AT_HOME[id]) return id === 'mark' || id === 'tobias' ? 'at his cottage' : 'at her cottage';
   if (spot === IVY_GARDEN) return 'in her flower garden';
   if (spot === LAKE_PIER) return 'on the lake pier';
   if (spot === POND_EDGE) return 'by the pond';

@@ -1,46 +1,38 @@
 import { HOME_DOOR_OUT, HouseId, SHOP_DOOR_OUT, doorOut } from './outdoors';
 import { Hotspot, MapDef, Prop, Rect } from './types';
+import { APOLLO_TILE, HOME_EXIT_TX, HOME_H, HOME_W, HOME_WALL_ROWS, tileFeet } from './homeLayout';
 
 const ROOM_W = 9, ROOM_H = 8, T = 32;
 const p = (frame: string, x: number, y: number, solid?: Rect, extra: Partial<Prop> = {}): Prop =>
   ({ atlas: 'interior', frame, x, y, solid, ...extra });
 
-function roomSolids(): Rect[] {
+function roomSolids(w = ROOM_W, h = ROOM_H, exit = 4): Rect[] {
   return [
-    { x: 0, y: 0, w: ROOM_W * T, h: 92 },
-    { x: -32, y: 0, w: 32, h: ROOM_H * T },
-    { x: ROOM_W * T, y: 0, w: 32, h: ROOM_H * T },
-    { x: 0, y: ROOM_H * T - 4, w: 4 * T, h: 32 },
-    { x: 5 * T, y: ROOM_H * T - 4, w: 4 * T, h: 32 },
+    { x: 0, y: 0, w: w * T, h: 92 },
+    { x: -32, y: 0, w: 32, h: h * T },
+    { x: w * T, y: 0, w: 32, h: h * T },
+    { x: 0, y: h * T - 4, w: exit * T, h: 32 },
+    { x: (exit + 1) * T, y: h * T - 4, w: (w - exit - 1) * T, h: 32 },
   ];
 }
 
+/** Her cottage: the bed and the fireplace stay put; everything else is hers to arrange (see the decor system). */
 export function buildHome(): MapDef {
   const props: Prop[] = [
     p('bed', 48, 160, { x: 18, y: 100, w: 60, h: 58 }),
     p('chimney', 176, 64),
     p('fire1', 176, 96, { x: 162, y: 70, w: 28, h: 26 }, { anim: ['fire1', 'fire2'], glows: [{ kind: 'fire', x: 176, y: 88 }] }),
-    p('window', 112, 64, undefined, { flat: true }),
-    p('clock', 240, 60, undefined, { flat: true }),
-    p('bookshelf', 240, 96, { x: 226, y: 80, w: 28, h: 16 }),
-    p('plant', 272, 112, { x: 260, y: 98, w: 24, h: 14 }),
-    p('drawers', 272, 196, { x: 258, y: 172, w: 28, h: 24 }),
-    p('lamp', 272, 158, undefined, { depth: 197, glows: [{ kind: 'lamp', x: 272, y: 146 }] }),
-    p('chair', 178, 180, { x: 166, y: 164, w: 24, h: 14 }),
-    p('round_table', 144, 180, { x: 130, y: 156, w: 28, h: 22 }),
-    p('rug', 144, 256, undefined, { flat: true }),
   ];
+  const door = HOME_EXIT_TX * T;
   return {
-    id: 'home', name: 'Your cottage', w: ROOM_W, h: ROOM_H, outdoor: false,
-    room: { wallRows: 3, exit: { tx: 4 } },
+    id: 'home', name: 'Your cottage', w: HOME_W, h: HOME_H, outdoor: false,
+    room: { wallRows: HOME_WALL_ROWS, exit: { tx: HOME_EXIT_TX } },
     props,
-    solids: [...roomSolids(), { x: 194, y: 120, w: 26, h: 12 }],
+    solids: roomSolids(HOME_W, HOME_H, HOME_EXIT_TX),
     hotspots: [
-      { kind: 'door', auto: true, rect: { x: 128, y: 246, w: 32, h: 20 }, target: { map: 'outdoors', ...HOME_DOOR_OUT, face: 'down' } },
+      { kind: 'door', auto: true, rect: { x: door, y: HOME_H * T - 10, w: 32, h: 20 }, target: { map: 'outdoors', ...HOME_DOOR_OUT, face: 'down' } },
       { kind: 'sleep', rect: { x: 14, y: 92, w: 68, h: 72 } },
       { kind: 'note', rect: { x: 156, y: 64, w: 40, h: 40 }, lines: ["The fire crackles and pops. It's Apollo's favourite spot."], rainLines: ['Rain patters on the roof while the fire keeps you warm.'] },
-      { kind: 'note', rect: { x: 96, y: 40, w: 32, h: 56 }, lines: ['Sunlight spills across the floorboards.'], rainLines: ['Raindrops race each other down the glass.'] },
-      { kind: 'note', rect: { x: 222, y: 60, w: 32, h: 40 }, lines: ['Seed almanacs, a cookbook, and a well-loved book of fairy tales.'] },
     ],
     music: { clear: 'warm_fireplace', rain: 'warm_fireplace' },
   };
@@ -48,7 +40,7 @@ export function buildHome(): MapDef {
 
 export const ROSA = { x: 128, y: 122 };
 /** Apollo's spot by the fire (feet position). He stays at home. */
-export const APOLLO_HOME = { x: 206, y: 130 };
+export const APOLLO_HOME = tileFeet(APOLLO_TILE);
 
 export function buildShop(): MapDef {
   const props: Prop[] = [
@@ -101,9 +93,9 @@ function cottage(id: HouseId, name: string, props: Prop[], notes: Hotspot[], tin
   };
 }
 
-/** Bram's cottage doubles as his workshop. */
-export function buildBramHome(): MapDef {
-  return cottage('bram_home', "Bram's cottage", [
+/** Mark's cottage doubles as his workshop. */
+export function buildMarkHome(): MapDef {
+  return cottage('mark_home', "Mark's cottage", [
     p('long_table', 96, 160, { x: 50, y: 130, w: 92, h: 30 }),
     p('window', 96, 64, undefined, { flat: true }),
     ...fire(176),
@@ -115,8 +107,8 @@ export function buildBramHome(): MapDef {
     p('clock', 240, 60, undefined, { flat: true }),
   ], [
     note(48, 120, 96, 44, ['His workbench: a half-finished chair, a jar of pegs,', 'and a tiny carved dog that looks a lot like Apollo.']),
-    note(212, 196, 72, 44, ['Offcuts of oak and pine, sorted by some system only Bram understands.']),
-    note(156, 64, 40, 40, ['The fire smells of pine shavings.'], ['Rain on the roof, a crackling fire. No wonder Bram likes it here.']),
+    note(212, 196, 72, 44, ['Offcuts of oak and pine, sorted by some system only Mark understands.']),
+    note(156, 64, 40, 40, ['The fire smells of pine shavings.'], ['Rain on the roof, a crackling fire. No wonder Mark likes it here.']),
   ], { wall: 0xe8d2b8, floor: 0xd8c0a0 });
 }
 

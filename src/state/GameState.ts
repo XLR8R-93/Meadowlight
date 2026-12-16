@@ -1,3 +1,4 @@
+import { newHome } from '../systems/decor';
 import { CROP_ORDER, CropId } from '../data/crops';
 import { ITEM_ORDER, ItemId, ForageId } from '../data/items';
 import type { Animal, BuildId } from '../systems/ranch';
@@ -20,7 +21,20 @@ export interface Friend {
   /** Heart scenes already seen. */
   scenes: string[];
 }
-export type MapId = 'outdoors' | 'home' | 'shop' | 'bram_home' | 'ivy_home' | 'tobias_home' | 'rosa_home';
+export type MapId = 'outdoors' | 'home' | 'shop' | 'mark_home' | 'ivy_home' | 'tobias_home' | 'rosa_home';
+
+/** A piece of furniture or garden decor she has put down. x, y are the top-left tile of its footprint. */
+export interface Placed { id: string; map: 'home' | 'outdoors'; x: number; y: number }
+
+export interface Child {
+  id: string;
+  name: string;
+  sex: 'girl' | 'boy';
+  /** Day number. */
+  born: number;
+  /** The last day she played with them. */
+  playedDay?: number;
+}
 
 export interface Romance {
   id: string;
@@ -31,7 +45,7 @@ export interface Romance {
 }
 
 export interface GameState {
-  version: 6;
+  version: 7;
   day: number;
   gold: number;
   /** Paid out the next morning, like a shipping bin. */
@@ -52,10 +66,20 @@ export interface GameState {
    * Her love story. `romance` follows one suitor from dating to married; `spouse` is set at the
    * wedding. Children are not in the game yet, but the list is kept so they can be added later.
    */
-  family: { spouse?: string; children: string[]; romance?: Romance };
+  family: {
+    spouse?: string;
+    children: Child[];
+    romance?: Romance;
+    /** A baby on the way: born on the morning of `due`. */
+    expecting?: { due: number };
+    /** The last day her husband asked about a family, so he never asks twice in a row. */
+    familyAskedDay?: number;
+  };
+  /** Her cottage and garden: wallpaper, floor, furniture placed, things in storage, finishes she owns. */
+  home: { wall: string; floor: string; placed: Placed[]; stored: Record<string, number>; walls: string[]; floors: string[] };
   /** Festivals she has joined, like "blossom-1" (festival and year). */
   festivals: string[];
-  /** Things Bram has built, the one he is building now, and her animals. */
+  /** Things Mark has built, the one he is building now, and her animals. */
   farm: { built: BuildId[]; building?: { id: BuildId; readyDay: number }; animals: Animal[] };
   /** Places around the valley she has found, by id. */
   places: string[];
@@ -77,7 +101,7 @@ export function newGame(now = Date.now()): GameState {
   const seeds = zeroCrops();
   seeds.turnip = 6;
   return {
-    version: 6,
+    version: 7,
     day: 1,
     gold: 100,
     pendingIncome: 0,
@@ -93,6 +117,7 @@ export function newGame(now = Date.now()): GameState {
     festivals: [],
     farm: { built: [], animals: [] },
     places: [],
+    home: newHome(),
     lastSavedAt: now,
     stats: { harvested: 0, shipped: 0, daysPlayed: 0 },
   };
@@ -127,7 +152,7 @@ function migrateV1(data: Record<string, unknown>): Partial<GameState> {
   }
   return {
     ...(data as Partial<GameState>),
-    version: 2 as unknown as 6,
+    version: 2 as unknown as 7,
     seeds: seeds as Record<CropId, number>,
     produce: rename(data.produce) as Record<ItemId, number>,
     plots: {},
@@ -138,16 +163,19 @@ function migrateV1(data: Record<string, unknown>): Partial<GameState> {
 
 /** Returns null when there is no save or it cannot be read. Fills any missing fields from a new game. */
 export function load(store: Storage, key: string): GameState | null {
-  const raw = store.getItem(key);
+  let raw = store.getItem(key);
   if (!raw) return null;
   try {
+    // v6 -> v7: Bram is now called Mark (his id, his home and his heart scenes too).
+    if (/"version":\s*[1-6][,}]/.test(raw)) raw = raw.replace(/bram/g, 'mark').replace(/Bram/g, 'Mark');
     let data = JSON.parse(raw) as Partial<GameState> & Record<string, unknown>;
     if ((data.version as number) === 1) data = migrateV1(data) as typeof data;
     if ((data.version as number) === 2) data = { ...data, version: 3 } as unknown as typeof data; // v2 -> v3 only adds friends and family
     if ((data.version as number) === 3) data = { ...data, version: 4 } as unknown as typeof data; // v3 -> v4 adds seasonal crops and festivals
     if ((data.version as number) === 4) data = { ...data, version: 5 } as unknown as typeof data; // v4 -> v5 adds buildings and animals
     if ((data.version as number) === 5) data = { ...data, version: 6, places: [] } as unknown as typeof data; // v5 -> v6 adds places found
-    if (data.version !== 6) return null;
+    if ((data.version as number) === 6) data = { ...data, version: 7 } as unknown as typeof data; // v6 -> v7 adds home decor and children
+    if (data.version !== 7) return null;
     const base = newGame();
     return {
       ...base,
@@ -163,6 +191,7 @@ export function load(store: Storage, key: string): GameState | null {
       forage: data.forage ?? base.forage,
       farm: { ...base.farm, ...data.farm },
       places: data.places ?? [],
+      home: { ...base.home, ...data.home },
     } as GameState;
   } catch {
     return null;

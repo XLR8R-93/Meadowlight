@@ -20,7 +20,7 @@ describe('places to find', () => {
   it('hints at the next place, and the journal suggests it when there is room', () => {
     const s = newGame();
     s.day = 2;
-    s.friends.bram = { points: 0, talkedDay: 2, giftedDay: 0, met: true, scenes: [] };
+    s.friends.mark = { points: 0, talkedDay: 2, giftedDay: 0, met: true, scenes: [] };
     expect(exploreHint(s)).toBe(PLACES[0].hint);
     s.places = PLACES.map((p) => p.id);
     expect(exploreHint(s)).toBeUndefined();
@@ -32,7 +32,7 @@ describe('the bigger valley', () => {
   it('has a walkable door for every house, leading inside and back out again', () => {
     const out = buildOutdoors();
     const doors = out.hotspots.filter((h) => h.kind === 'door');
-    for (const id of ['home', 'shop', 'bram_home', 'ivy_home', 'rosa_home', 'tobias_home'] as const) {
+    for (const id of ['home', 'shop', 'mark_home', 'ivy_home', 'rosa_home', 'tobias_home'] as const) {
       const d = doors.find((h) => h.target?.map === id);
       expect(d, id).toBeTruthy();
       const back = getMap(id).hotspots.find((h) => h.kind === 'door')!.target!;
@@ -45,7 +45,7 @@ describe('the bigger valley', () => {
 
   it('gives each villager days at home', () => {
     const days = Array.from({ length: 14 }, (_, i) => i + 2);
-    for (const id of ['bram', 'ivy', 'tobias', 'rosa'] as const) {
+    for (const id of ['mark', 'ivy', 'tobias', 'rosa'] as const) {
       const homes = days.flatMap((d) => [spotFor(id, d, 'clear'), spotFor(id, d, 'rain')]).filter((s) => s?.map === `${id}_home`);
       expect(homes.length, id).toBeGreaterThan(0);
       expect(PEOPLE[id].about.length).toBeGreaterThan(0);

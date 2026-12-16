@@ -50,7 +50,7 @@ describe('festivals', () => {
     expect(goals(s)[0]).toMatch(/Join Blossom Day/);
     const r = joinFestival(s);
     expect(r?.pages.length).toBeGreaterThan(2);
-    expect(friend(s, 'bram').met).toBe(true);
+    expect(friend(s, 'mark').met).toBe(true);
     expect(friend(s, 'ivy').points).toBe(25);
     expect(s.seeds.tomato).toBe(3);
     expect(canJoin(s)).toBe(false);

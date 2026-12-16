@@ -14,7 +14,7 @@ const INK = '#4a3442';
 const PANEL = 0xfff6e8;
 const EDGE = 0xc99a6a;
 /** Name plate colours for each speaker. */
-const PLATE: Record<string, number> = { bram: 0x8a5a3a, ivy: 0x5f8a42, tobias: 0x4a6a8a, rosa: 0xa04a5a };
+const PLATE: Record<string, number> = { mark: 0x8a5a3a, ivy: 0x5f8a42, tobias: 0x4a6a8a, rosa: 0xa04a5a };
 
 const text = (scene: Phaser.Scene, x: number, y: number, s: string, size = 16, colour = INK, bold = false) =>
   scene.add.text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, color: colour, fontStyle: bold ? 'bold' : 'normal' });
@@ -199,9 +199,9 @@ export class UIScene extends Phaser.Scene {
 
   // ---------- dialog ----------
 
-  /** Who is speaking, from the dialog title ("Bram", "Bram, woodworker"), for the portrait and name plate. */
+  /** Who is speaking, from the dialog title ("Mark", "Mark, woodworker"), for the portrait and name plate. */
   private speakerOf(title: string): { id: string; name: string } | undefined {
-    const m = /^(Bram|Ivy|Tobias|Rosa)(?!')\b/.exec(title);
+    const m = /^(Mark|Ivy|Tobias|Rosa)(?!')\b/.exec(title);
     return m ? { id: m[1].toLowerCase(), name: m[1] } : undefined;
   }
 
@@ -269,7 +269,7 @@ export class UIScene extends Phaser.Scene {
     c.add(frame(bx, by, boxW, boxH));
     if (who) {
       // Portrait: the speaker's face, framed, on the left of the box.
-      const px = bx + 26, py = by + 24, ps = boxH - 48;
+      const px = bx + 26, py = by + 24, ps = Math.min(128, boxH - 48);
       const g = this.add.graphics();
       g.fillStyle(0xe9d2ae, 1).fillRoundedRect(px, py, ps, ps, 8);
       g.lineStyle(3, 0x7a5238, 1).strokeRoundedRect(px, py, ps, ps, 8);

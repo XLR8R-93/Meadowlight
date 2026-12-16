@@ -34,3 +34,12 @@ describe('quarter-tile autotile', () => {
     expect(lpcQuads(grid(['###', '###', '##.'])(1, 1), 1)[3]).toEqual([1, 0, 3]);
   });
 });
+
+describe('soil without inner corners', () => {
+  it('keeps soil joined where only a diagonal neighbour is untilled', async () => {
+    const { lpcQuads } = await import('../src/world/autotile');
+    const g = (rows: string[]) => (x: number, y: number) => (dx: number, dy: number) => rows[y + dy]?.[x + dx] === '#';
+    const q = lpcQuads(g(['###', '###', '##.'])(1, 1), 1, false)[3];
+    expect([q[0], q[1]]).toEqual([1, 3]);
+  });
+});

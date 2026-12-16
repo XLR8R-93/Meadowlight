@@ -34,7 +34,7 @@ export class Audio {
   playMusic(key: string) {
     if (this.music?.key === key) return;
     const old = this.music;
-    if (old) this.tweens().add({ targets: old.snd, volume: 0, duration: 1500, onComplete: () => old.snd.destroy() });
+    if (old) this.tweens().add({ targets: old.snd, volume: 0, duration: 1500, onComplete: () => { this.tweens().killTweensOf(old.snd); old.snd.destroy(); } });
     const snd = this.game.sound.add(key, { loop: true, volume: 0 });
     snd.play();
     this.tweens().add({ targets: snd, volume: this.settings.music, duration: 2000 });
@@ -45,7 +45,7 @@ export class Audio {
   setAmbience(wanted: Record<string, number>) {
     for (const [key, a] of this.ambience) {
       if (!(key in wanted)) {
-        this.tweens().add({ targets: a.snd, volume: 0, duration: 1200, onComplete: () => a.snd.destroy() });
+        this.tweens().add({ targets: a.snd, volume: 0, duration: 1200, onComplete: () => { this.tweens().killTweensOf(a.snd); a.snd.destroy(); } });
         this.ambience.delete(key);
       }
     }

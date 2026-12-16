@@ -6,7 +6,7 @@ import { goals } from '../src/systems/journal';
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) }; };
 
-describe('Bram builds things', () => {
+describe('Mark builds things', () => {
   it('one job at a time, paid up front, ready next morning', () => {
     const s = newGame();
     s.gold = 2000;

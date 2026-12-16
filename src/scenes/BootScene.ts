@@ -24,7 +24,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('player', A + 'player_walk.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('player_idle', A + 'player_idle.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('rosa', A + 'rosa_idle.png', { frameWidth: 64, frameHeight: 64 });
-    for (const n of ['bram', 'ivy', 'tobias']) this.load.spritesheet(`${n}_idle`, A + `${n}_idle.png`, { frameWidth: 64, frameHeight: 64 });
+    for (const n of ['mark', 'ivy', 'tobias']) this.load.spritesheet(`${n}_idle`, A + `${n}_idle.png`, { frameWidth: 64, frameHeight: 64 });
+    for (const k of ['girl', 'boy']) this.load.spritesheet(`child_${k}`, A + `child_${k}_walk.png`, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('fence', A + 'fence.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('apollo', A + 'apollo.png', { frameWidth: 32, frameHeight: 32 });
     // Farm animals: 4 rows (up, left, down, right) of 4 frames.
@@ -40,8 +41,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('tool_icons', A + 'tool_icons.png', { frameWidth: 48, frameHeight: 48 });
     this.load.image('crops', A + 'crops.png');
     this.load.image('forage', A + 'forage.png');
-    for (const h of ['home', 'shop', 'bram', 'ivy', 'rosa', 'tobias', 'mill']) this.load.image(`house_${h}`, A + `house_${h}.png`);
-    for (const a of ['decor', 'village', 'interior', 'extra']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
+    for (const h of ['home', 'shop', 'mark', 'ivy', 'rosa', 'tobias', 'mill']) this.load.image(`house_${h}`, A + `house_${h}.png`);
+    for (const a of ['decor', 'village', 'interior', 'extra', 'furnish']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
     // Autumn and winter copies of the trees, same layout as decor.
     for (const season of ['autumn', 'winter']) this.load.atlas(`decor_${season}`, A + `decor_${season}.png`, A + 'decor.json');
     for (const m of [...MUSIC, ...AMBIENCE]) this.load.audio(m, A + `audio/${m}.mp3`);
@@ -173,7 +174,7 @@ export class BootScene extends Phaser.Scene {
     });
     this.anims.create({ key: 'rosa-idle', frames: this.anims.generateFrameNumbers('rosa', { start: 4, end: 5 }), frameRate: 1.2, repeat: -1 });
     // Villagers standing and breathing, facing each way (idle rows: up, left, down, right)
-    for (const n of ['bram', 'ivy', 'tobias', 'rosa']) {
+    for (const n of ['mark', 'ivy', 'tobias', 'rosa']) {
       const key = n === 'rosa' ? 'rosa' : `${n}_idle`;
       ['up', 'left', 'down', 'right'].forEach((dir, row) =>
         this.anims.create({ key: `npc-${n}-${dir}`, frames: this.anims.generateFrameNumbers(key, { start: row * 2, end: row * 2 + 1 }), frameRate: 1.2 + (n.length % 3) * 0.15, repeat: -1 }));

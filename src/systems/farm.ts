@@ -118,10 +118,12 @@ export interface MorningReport {
   weather: Weather;
   /** Set on the first morning of a new season. */
   newSeason?: Season;
-  /** Something Bram finished overnight. */
+  /** Something Mark finished overnight. */
   built?: BuildId;
   /** A little something her husband left on the table. */
   gift?: ItemId;
+  /** A baby born this morning. */
+  born?: import('../state/GameState').Child;
 }
 
 /** Ends the day. Watered crops grow one step. Nothing ever withers. A rainy morning waters everything. */

@@ -1,5 +1,6 @@
 import { TILE } from '../config';
 import { prop, rng } from './props';
+import { HOME_EXIT_TX, HOME_H } from './homeLayout';
 import { Ground, Hotspot, HouseAtlas, MapDef, Prop, Rect } from './types';
 
 export const W = 76;
@@ -44,6 +45,9 @@ const PATHS: Rect[] = [
   tiles(39, 37, 6, 2), // ...to a hidden hollow
 ];
 const FOREST = tiles(26, 20, 31, 27);
+
+/** Her garden: the grass around her cottage where she can put benches, a pond, trees and more. */
+export const YARD: Rect[] = [tiles(1, 2, 5, 7), tiles(11, 2, 2, 6), tiles(1, 9, 5, 9), tiles(9, 13, 3, 4)];
 
 /** Named places around the valley. She finds each one by walking into it. */
 export interface Place { id: string; name: string; rect: Rect; hint: string }
@@ -96,7 +100,7 @@ function addFence(props: Prop[], solids: Rect[]) {
   );
 }
 
-/** Kept open for the coop and cow shed Bram can build, east of the field. */
+/** Kept open for the coop and cow shed Mark can build, east of the field. */
 export const FARMYARD: Rect = { x: 770, y: 96, w: 290, h: 400 };
 export const COOP_AT = { x: 880, y: 290 };
 export const SHED_AT = { x: 975, y: 476 };
@@ -105,7 +109,7 @@ export const SHED_AT = { x: 975, y: 476 };
 export const HOUSES = {
   home: { atlas: 'house_home', left: 192, top: 96 },
   shop: { atlas: 'house_shop', left: 1152, top: 160 },
-  bram_home: { atlas: 'house_bram', left: 1376, top: 160 },
+  mark_home: { atlas: 'house_mark', left: 1376, top: 160 },
   ivy_home: { atlas: 'house_ivy', left: 1568, top: 180 },
   rosa_home: { atlas: 'house_rosa', left: 1984, top: 224 },
   tobias_home: { atlas: 'house_tobias', left: 2240, top: 880 },
@@ -151,7 +155,7 @@ export function buildOutdoors(): MapDef {
   for (const [id, h] of Object.entries(HOUSES)) {
     const b = house(h.atlas, h.left, h.top);
     props.push(b.prop);
-    hotspots.push({ kind: 'door', auto: true, rect: b.door, target: { map: id as HouseId, x: 144, y: 226, face: 'up' } });
+    hotspots.push({ kind: 'door', auto: true, rect: b.door, target: id === 'home' ? { map: 'home', x: HOME_EXIT_TX * T + 16, y: HOME_H * T - 30, face: 'up' } : { map: id as HouseId, x: 144, y: 226, face: 'up' } });
   }
   // The old mill: its door is shut, but the wheel still turns.
   const mill = house('house_mill', MILL.left, MILL.top);
@@ -171,8 +175,8 @@ export function buildOutdoors(): MapDef {
   add(prop('village', 'woodpile', 168, 232));
   add(prop('village', 'scarecrow', 800, 300), ["Your scarecrow's hat has seen better days. The crows don't seem to mind."]);
   add(prop('village', 'haybale', 804, 470));
-  // Bram's yard: a stump he works at, beside his woodpile
-  add(prop('village', 'woodpile', 1500, 372), ['Neatly stacked oak and pine, sorted by some system only Bram understands.']);
+  // Mark's yard: a stump he works at, beside his woodpile
+  add(prop('village', 'woodpile', 1500, 372), ['Neatly stacked oak and pine, sorted by some system only Mark understands.']);
   addFence(props, solids);
   add(prop('village', 'sign_board', 11 * T + 6, 11 * T - 4), ['Your field. Till, plant and water anything inside the fence.', 'Crops grow a little every night.']);
   add(prop('decor', 'sunflower', 120, 300, { solid: undefined }));
@@ -249,7 +253,7 @@ export function buildOutdoors(): MapDef {
   add(prop('extra', 'trough', 300, 1220, { solid: { x: 276, y: 1196, w: 48, h: 20 } }));
 
   // Bluebell hollow: a quiet clearing deep in the woods
-  add(prop('decor', 'log', 42 * T, 38 * T + 4), ['Two sets of initials are carved into the log.', 'One of them is a B. The other has worn away.']);
+  add(prop('decor', 'log', 42 * T, 38 * T + 4), ['Two sets of initials are carved into the log.', 'One of them is an M. The other has worn away.']);
   add(prop('decor', 'stump', 39 * T + 8, 39 * T + 20));
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2;

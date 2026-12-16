@@ -22,6 +22,10 @@ import { MAX_HEARTS, canGift, cropName, friend, stage, giveGift, hearts, talk } 
 import { getMap } from '../world/maps';
 import { Face, Hotspot, MapDef, Rect } from '../world/types';
 import { addBunting, addFireflies, addGlow, addMood, addRain, addSeasonDrift, addSnow } from './fx';
+import { Decorator } from './Decorator';
+import { canTalkFamily, isBaby, morningBirth, playWith, startExpecting, GIRL_NAMES, BOY_NAMES } from '../systems/family';
+import { CHILD_TILES, tileFeet } from '../world/homeLayout';
+import type { Child } from '../state/GameState';
 
 const DIR: Record<Face, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const FEET = 26; // player sprite centre to feet
@@ -80,6 +84,9 @@ export class WorldScene extends Phaser.Scene {
   private forageSprites: Phaser.GameObjects.Image[] = [];
   private animals: Array<{ i: number; sprite: Phaser.GameObjects.Sprite; kind: 'hen' | 'cow'; home: Rect }> = [];
   private coopRect?: Rect;
+  private decor!: Decorator;
+  private roomTiles: Array<{ img: Phaser.GameObjects.Image; y: number }> = [];
+  private kids: Array<{ child: Child; obj: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image; x: number; y: number }> = [];
   private camX = 0;
   private camY = 0;
   private trueX = 0;
@@ -133,6 +140,7 @@ export class WorldScene extends Phaser.Scene {
     this.facing = data.face ?? 'down';
 
     this.drawGround();
+    if (this.map.id === 'home') this.redrawRoom();
     this.drawProps();
     if (this.map.outdoor) for (const key of Object.keys(this.state.plots)) this.renderPlot(...(key.split(',').map(Number) as [number, number]));
 
@@ -153,6 +161,17 @@ export class WorldScene extends Phaser.Scene {
     this.spawnPeople();
     this.spawnForage();
     this.spawnFarmyard();
+    this.decor = new Decorator({
+      scene: this, state: () => this.state, map: () => this.map, player: () => this.player, feet: () => this.feet(), facing: () => this.facing,
+      mouse: () => {
+        const p = this.input.activePointer;
+        return this.game.loop.time - this.mouseMovedAt < 4000 && !this.overUi(p) ? this.cameras.main.getWorldPoint(p.x, p.y) : undefined;
+      },
+      weather: () => this.state.weather, toast: (m) => this.toast(m), dialog: (d) => this.dialog(d), changed: () => this.changed(),
+      redrawRoom: () => this.redrawRoom(), tall: this.tall,
+    });
+    if (!this.titleMode) this.decor.render();
+    this.spawnChildren();
 
     this.highlight = this.add.graphics().setDepth(7000);
     this.setupCamera();
@@ -186,8 +205,16 @@ export class WorldScene extends Phaser.Scene {
 
   // ---------- drawing ----------
 
+  /** Her own wallpaper and floor. */
+  private redrawRoom() {
+    const { wall, floor } = this.state.home;
+    const rows = this.map.room?.wallRows ?? 3;
+    for (const t of this.roomTiles) t.img.setTexture('furnish', t.y >= rows ? `floor-${floor}` : `wall-${wall}-${Math.min(t.y, 2)}`);
+  }
+
   private drawGround() {
     const m = this.map;
+    this.roomTiles = [];
     if (m.room) {
       const { wallRows } = m.room;
       for (let y = 0; y < m.h; y++)
@@ -196,6 +223,7 @@ export class WorldScene extends Phaser.Scene {
           const img = this.add.image(x * TILE, y * TILE, 'interior', frame).setOrigin(0).setDepth(0);
           const tint = y >= wallRows ? m.room.floorTint : m.room.wallTint;
           if (tint !== undefined) img.setTint(tint);
+          if (m.id === 'home') this.roomTiles.push({ img, y });
         }
       // a soft shadow line where wall meets floor
       this.add.rectangle(0, wallRows * TILE, m.w * TILE, 4, 0x000000, 0.18).setOrigin(0).setDepth(1);
@@ -284,7 +312,8 @@ export class WorldScene extends Phaser.Scene {
     if (p.tilled) {
       // Built from four quarters so the soil always fills exactly its own square.
       const same = (dx: number, dy: number) => getPlot(this.state, tx + dx, ty + dy).tilled;
-      const quads = lpcQuads(same, (tx * 7 + ty * 3) % 5);
+      // No inner corners: soil touching on two sides stays joined, so no grass peeks through between beds.
+      const quads = lpcQuads(same, (tx * 7 + ty * 3) % 5, false);
       const tex = p.watered ? 'soil_wet' : 'soil';
       let parts = this.soil.get(key);
       if (!parts) {
@@ -381,10 +410,10 @@ export class WorldScene extends Phaser.Scene {
     kb.on('keydown-SPACE', () => this.interact());
     if (this.titleMode) return;
     ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'].forEach((k, i) =>
-      kb.on(`keydown-${k}`, () => { const o = heldOrder(this.state); if (o[i]) this.selectHeld(o[i]); }));
-    kb.on('keydown-Q', () => this.cycleHeld(-1));
+      kb.on(`keydown-${k}`, () => { if (this.registry.get('modal')) return; const o = heldOrder(this.state); if (o[i]) this.selectHeld(o[i]); }));
+    kb.on('keydown-Q', () => { if (this.registry.get('modal')) return; if (this.decor.active) this.decor.putAway(); else this.cycleHeld(-1); });
     kb.on('keydown-TAB', (e: KeyboardEvent) => { e.preventDefault(); this.cycleHeld(1); });
-    kb.on('keydown-ESC', () => this.canAct() && this.openMenu());
+    kb.on('keydown-ESC', () => this.canAct() && (this.decor.active ? this.decor.cancel() : this.openMenu()));
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.cycleHeld(dy > 0 ? 1 : -1));
     kb.on('keydown-C', () => !this.registry.get('modal') && this.credits());
     kb.on('keydown-M', () => this.toast(Audio.get(this.game).toggleMute() ? 'Sound off. Press M to turn it back on.' : 'Sound on.'));
@@ -428,6 +457,7 @@ export class WorldScene extends Phaser.Scene {
     this.fadeCanopies();
     this.updateApollo();
     this.updatePeople();
+    this.updateKids();
     this.updateCursor();
     this.checkDoors();
     this.checkPlaces();
@@ -461,7 +491,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** Whatever Bram has built so far: flower boxes, a bench, the coop and hens, the shed and cow. */
+  /** Whatever Mark has built so far: flower boxes, a bench, the coop and hens, the shed and cow. */
   private spawnFarmyard() {
     this.animals = [];
     this.coopRect = undefined;
@@ -562,7 +592,7 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** Bram's building list: pay now, he builds it overnight. */
+  /** Mark's building list: pay now, he builds it overnight. */
   private buildMenu() {
     const rows = BUILD_ORDER.map((id) => {
       const b = BUILDS[id], st = canOrder(this.state, id);
@@ -574,7 +604,7 @@ export class WorldScene extends Phaser.Scene {
       label: `Build the ${BUILDS[id].name.toLowerCase()} (${BUILDS[id].price}g)`, key: String(i + 1), onPick: () => this.orderBuild(id),
     }));
     this.dialog({
-      title: 'Bram, woodworker',
+      title: 'Mark, woodworker',
       body: `${busy ? `"I'm working on your ${BUILDS[busy.id].name.toLowerCase()}. It'll be ready in the morning."` : '"What shall I build for you? Whatever you pick, I\'ll have it ready by morning."'}\n\nYou have ${this.state.gold}g.\n${rows.join('\n')}`,
       options: [...options, { label: 'Maybe later', key: 'ESC' }],
     });
@@ -585,9 +615,9 @@ export class WorldScene extends Phaser.Scene {
     Audio.get(this.game).sfx('coins', 0.5);
     this.changed();
     this.time.delayedCall(180, () => this.dialog({
-      title: 'Bram',
+      title: 'Mark',
       body: `"Lovely choice. I'll start right away, so look for your ${BUILDS[id].name.toLowerCase()} tomorrow morning."`,
-      options: [{ label: 'Thank you, Bram', key: 'E' }],
+      options: [{ label: 'Thank you, Mark', key: 'E' }],
     }));
   }
 
@@ -640,7 +670,8 @@ export class WorldScene extends Phaser.Scene {
       options: [
         ...this.giftOptions(id),
         ...(open ? [{ label: open.ask!.leads === 'dating' ? `Ask ${p.name} about that walk` : `Tell ${p.name} you're ready to say yes`, key: 'Y', onPick: () => this.time.delayedCall(180, () => this.sayYes(id, open.ask!.leads)) }] : []),
-        ...(id === 'bram' ? [{ label: 'Ask Bram to build something', key: 'B', onPick: () => this.time.delayedCall(180, () => this.buildMenu()) }] : []),
+        ...(id === 'mark' ? [{ label: 'Ask Mark to build something', key: 'B', onPick: () => this.time.delayedCall(180, () => this.buildMenu()) }] : []),
+        ...(this.state.family.spouse === id && canTalkFamily(this.state) ? [{ label: 'Talk about a little one', key: 'F', onPick: () => this.time.delayedCall(180, () => this.familyTalk(id)) }] : []),
         { label: 'Goodbye', key: 'ESC' },
       ],
     });
@@ -676,7 +707,7 @@ export class WorldScene extends Phaser.Scene {
     this.hearts(this.player.x, this.player.y - 30);
     const r = this.state.family.romance;
     const body = leads === 'dating'
-      ? '"Really? I mean... wonderful." Bram is grinning like the sun just came out. "Tomorrow evening, then. I know a good path."'
+      ? '"Really? I mean... wonderful." Mark is grinning like the sun just came out. "Tomorrow evening, then. I know a good path."'
       : `"Yes?" He laughs, a little teary, and pulls you into a hug. "Then let's marry under the oak, ${dateLabel(r?.weddingDay ?? this.state.day)}. Everyone will come."`;
     this.dialog({ title: PEOPLE[id].name, body, options: [{ label: 'Close', key: 'E' }] });
   }
@@ -840,6 +871,12 @@ export class WorldScene extends Phaser.Scene {
         const it = this.state.forage.items[fi];
         return { rect: { x: it.x - 14, y: it.y - 26, w: 28, h: 30 }, label: `Pick up ${withArticle(it.id)}`, ready: true, near, colour: GOLD, use: () => this.pickUp(fi) };
       }
+      const kid = this.kidAt(x, y);
+      if (kid) {
+        const baby = isBaby(this.state, kid.child);
+        return { rect: { x: kid.x - 16, y: kid.y - (baby ? 32 : 44), w: 32, h: baby ? 36 : 48 }, label: baby ? `Cuddle ${kid.child.name}` : `Play with ${kid.child.name}`, ready: true, near, colour: CREAM,
+          use: () => { this.toast(playWith(this.state, kid.child)); this.changed(); } };
+      }
       const n = this.npcAt(x, y);
       if (n) return { rect: { x: n.x - 16, y: n.y - 50, w: 32, h: 56 }, label: `Talk to ${PEOPLE[n.id].name}`, ready: true, near, colour: CREAM, use: () => this.talkTo(n.id) };
       const hs = this.hotspotAt(x, y);
@@ -867,6 +904,12 @@ export class WorldScene extends Phaser.Scene {
     const g = this.highlight;
     g.clear();
     const modal = !!this.registry.get('modal');
+    if (this.decor?.active && !modal && !this.leaving) {
+      const pr = this.decor.update(g);
+      const sig = pr ? `${pr.key}|${pr.label}` : '';
+      if (sig !== this.lastPrompt) { this.lastPrompt = sig; this.game.events.emit(EV.prompt, pr); }
+      return;
+    }
     const { t, byMouse } = modal || this.leaving ? { t: undefined, byMouse: false } : this.currentTarget();
     this.input.setDefaultCursor(t && byMouse && t.near && t.ready ? 'pointer' : 'default');
     let prompt: Prompt | null = null;
@@ -924,6 +967,7 @@ export class WorldScene extends Phaser.Scene {
   /** E or Space: use exactly what the highlight is showing. */
   private interact() {
     if (!this.canAct()) return;
+    if (this.decor.active) return this.decor.use();
     this.currentTarget().t?.use();
   }
 
@@ -1145,6 +1189,7 @@ export class WorldScene extends Phaser.Scene {
 
   private doSleep() {
     const report = sleep(this.state);
+    report.born = morningBirth(this.state);
     this.state.location = { ...HOME_SPAWN };
     this.travel(HOME_SPAWN.map, HOME_SPAWN.x, HOME_SPAWN.y, 'right', report);
   }
@@ -1158,7 +1203,7 @@ export class WorldScene extends Phaser.Scene {
       report.newSeason ? `${report.newSeason} has arrived! Rosa has new seeds in the shop.` : '',
       report.gift ? `${PEOPLE[this.state.family.romance!.id as NpcId].name} left ${withArticle(report.gift)} on the table for you.` : '',
       isWeddingDay(this.state) ? `Today is your wedding day! Everyone is gathering at the old oak.` : '',
-      report.built ? `Bram has finished your ${BUILDS[report.built].name.toLowerCase()}!${report.built === 'coop' ? ' Two hens, Clover and Pip, have moved in.' : report.built === 'shed' ? ' A gentle cow called Buttercup is settling in.' : ''}` : '',
+      report.built ? `Mark has finished your ${BUILDS[report.built].name.toLowerCase()}!${report.built === 'coop' ? ' Two hens, Clover and Pip, have moved in.' : report.built === 'shed' ? ' A gentle cow called Buttercup is settling in.' : ''}` : '',
       report.weather === 'rain'
         ? this.season === 'Winter' ? 'Snow is falling softly outside. It melts into your soil, so your crops are watered today.' : 'Rain is drumming softly on the roof. Your crops are watered for you today.'
         : this.season === 'Winter' ? 'Frost on the window, and a pale winter sun.' : 'Sunlight peeks through the curtains.',
@@ -1170,7 +1215,75 @@ export class WorldScene extends Phaser.Scene {
       this.state.day === 2 ? 'Smoke is rising from the cottage east of the square. Someone has come home.' : '',
       '', 'Ideas for today:', ...this.ideas(),
     ].filter((l, i, a) => l || a[i + 1] === 'Ideas for today:');
+    if (report.born) return this.birthLetter(report.born, lines);
     this.dialog({ title: `Good morning! ${dateLabel(this.state.day)}`, body: lines.join('\n'), options: [{ label: 'Start the day', key: 'E' }] });
+  }
+
+  // ---------- family ----------
+
+  private familyTalk(id: NpcId) {
+    const name = PEOPLE[id].name;
+    const first = this.state.family.children.length === 0;
+    this.dialog({
+      title: name,
+      body: first
+        ? `"I've been carving something in the workshop. A little cradle. Just in case."\n${name} looks at you, hopeful and a bit shy. "Would you like a baby?"`
+        : `"The cradle is still by the window," ${name} says softly. "Room for one more, do you think?"`,
+      options: [
+        { label: "Yes, I'd love that", key: 'Y', onPick: () => {
+          startExpecting(this.state);
+          this.changed();
+          this.time.delayedCall(180, () => this.toast(`${name} lifts you off your feet. A baby is on the way, in about two weeks!`));
+        } },
+        { label: 'Not just yet', key: 'N', onPick: () => this.toast(`"Whenever you're ready. Or never. I'm happy either way."`) },
+      ],
+    });
+  }
+
+  /** A new baby! She can keep the first name or pick another. */
+  private birthLetter(child: Child, lines: string[]) {
+    const names = child.sex === 'girl' ? GIRL_NAMES : BOY_NAMES;
+    const taken = new Set(this.state.family.children.filter((c) => c !== child).map((c) => c.name));
+    this.dialog({
+      title: `A baby ${child.sex}!`,
+      body: `In the early hours, your little ${child.sex === 'girl' ? 'daughter' : 'son'} arrived. Mark hasn't stopped smiling, and Apollo has appointed himself guard of the cradle.\n\nWhat would you like to call ${child.sex === 'girl' ? 'her' : 'him'}?`,
+      options: names.filter((n) => !taken.has(n)).slice(0, 6).map((n, i) => ({
+        label: n, key: String(i + 1), onPick: () => {
+          child.name = n;
+          this.changed();
+          this.spawnChildren();
+          this.time.delayedCall(220, () => this.dialog({ title: `Good morning! ${dateLabel(this.state.day)}`, body: [`Welcome to the world, ${n}.`, ...lines].join('\n'), options: [{ label: 'Start the day', key: 'E' }] }));
+        },
+      })),
+    });
+  }
+
+  /** Babies sleep in the cradle; older children stand in their spot and turn to look at her. */
+  private spawnChildren() {
+    for (const k of this.kids) k.obj.destroy();
+    this.kids = [];
+    if (this.map.id !== 'home' || this.titleMode) return;
+    this.state.family.children.slice(0, CHILD_TILES.length).forEach((child, i) => {
+      const f = tileFeet(CHILD_TILES[i]);
+      const obj = isBaby(this.state, child)
+        ? this.add.image(f.x, f.y + 4, 'furnish', 'cradle').setOrigin(0.5, 1).setDepth(f.y + 4)
+        : this.add.sprite(f.x, f.y - 26, `child_${child.sex}`, 18).setDepth(f.y);
+      this.kids.push({ child, obj, x: f.x, y: f.y });
+    });
+  }
+
+  private kidAt(x: number, y: number) {
+    return this.kids.find((k) => Math.abs(x - k.x) < 18 && y > k.y - 40 && y < k.y + 6);
+  }
+
+  private updateKids() {
+    const f = this.feet();
+    for (const k of this.kids) {
+      if (!(k.obj instanceof Phaser.GameObjects.Sprite)) continue;
+      const dx = f.x - k.x, dy = f.y - k.y;
+      const face: Face = Math.hypot(dx, dy) > 80 ? 'down' : Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+      k.obj.setFrame({ up: 0, left: 9, down: 18, right: 27 }[face]);
+    }
   }
 
   private introLetter() {
@@ -1192,8 +1305,8 @@ export class WorldScene extends Phaser.Scene {
         'Tools: 1 hoe, 2 watering can, 3 and up are seed bags. Q or the mouse wheel switches.',
         'Seasons: each one brings new seeds at Rosa\'s. Planted crops keep growing whatever the season.',
         'Festivals: one a season in the square. Esc, then Calendar, shows when.',
-        'Romance: Bram may grow fond of you. Chat and bring gifts, and his heart scenes will lead the way.',
-        'Bram can build for your farm: talk to him and pick Ask Bram to build something. Hens lay eggs and the cow gives milk every day.',
+        'Romance: Mark may grow fond of you. Chat and bring gifts, and his heart scenes will lead the way.',
+        'Mark can build for your farm: talk to him and pick Ask Mark to build something. Hens lay eggs and the cow gives milk every day.',
         'Wild finds: berries, mushrooms, nuts and flowers turn up in the grove and by the pond each morning. Press E to pick them up, then sell or gift them.',
         'Farming: till soil with the hoe, plant seeds, then water with the can.',
         'Wet soil looks dark. A blue drop means a crop still needs water today.',
@@ -1202,6 +1315,8 @@ export class WorldScene extends Phaser.Scene {
         'Neighbours: walk up and press E to chat. Give them crops as gifts to grow your friendship.',
         'Esc, then People, shows everyone you have met and their hearts.',
         'Wander off the paths: there are places to find all around the valley (Esc, then Places).',
+        'Decorate: Esc, then Decorate, inside your cottage or out in your garden. E or click places, Q puts away, Esc stops.',
+        'Family: once you are married, your husband may ask about a little one. There is never any rush.',
         'Esc opens the menu to save, load or go back to the title screen.',
         'Music: press M to turn sound on or off.',
         '',
@@ -1224,6 +1339,7 @@ export class WorldScene extends Phaser.Scene {
         { label: 'People', key: '1', onPick: () => this.time.delayedCall(200, () => this.peoplePage()) },
         { label: 'Calendar', key: '8', onPick: () => this.time.delayedCall(200, () => this.calendar()) },
         { label: 'Places', key: '9', onPick: () => this.time.delayedCall(200, () => this.placesPage()) },
+        ...(this.decor.where() ? [{ label: this.map.id === 'home' ? 'Decorate your cottage' : 'Decorate your garden', key: 'D', onPick: () => this.time.delayedCall(200, () => this.decor.open()) }] : []),
         { label: 'Save game', key: '2', onPick: () => { this.persist(); this.toast(`Saved to slot ${slot}.`); } },
         { label: 'Load game', key: '3', onPick: () => this.time.delayedCall(200, () => this.loadMenu()) },
         { label: muted ? 'Turn sound on' : 'Turn sound off', key: '4', onPick: () => Audio.get(this.game).toggleMute() },
@@ -1311,6 +1427,7 @@ export class WorldScene extends Phaser.Scene {
   private onPointerDown(p: Phaser.Input.Pointer) {
     if (!this.canAct() || this.overUi(p)) return;
     this.mouseMovedAt = this.game.loop.time;
+    if (this.decor.active) return this.decor.use();
     const w = this.cameras.main.getWorldPoint(p.x, p.y);
     if (!this.inReach(w.x, w.y)) return;
     const t = this.targetAt(w.x, w.y, true);

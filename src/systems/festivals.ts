@@ -5,7 +5,7 @@ import { Festival, festivalKey, festivalOn } from './calendar';
 import { addPoints, friend, hearts } from './people';
 
 /** Everyone who comes to the square. */
-export const FESTIVAL_GUESTS: NpcId[] = ['bram', 'ivy', 'tobias', 'rosa'];
+export const FESTIVAL_GUESTS: NpcId[] = ['mark', 'ivy', 'tobias', 'rosa'];
 export const FESTIVAL_POINTS = 25;
 export const SHARE_POINTS = 20;
 
@@ -34,20 +34,20 @@ const REWARDS: Record<Festival['id'], { seeds?: [CropId, number]; gold?: number;
 };
 
 function pages(f: Festival, s: GameState, shared?: CropId): string[] {
-  const close = hearts(s, 'bram') >= 3;
-  const bram = {
+  const close = hearts(s, 'mark') >= 3;
+  const mark = {
     blossom: close
-      ? 'Bram holds out a flower crown, slightly lopsided. "I made the frame. Ivy did the flowers. Mostly."'
-      : 'Bram is fixing a wobbly picnic bench. He gives you a shy wave with his hammer.',
+      ? 'Mark holds out a flower crown, slightly lopsided. "I made the frame. Ivy did the flowers. Mostly."'
+      : 'Mark is fixing a wobbly picnic bench. He gives you a shy wave with his hammer.',
     lantern: close
-      ? 'Bram lights a lantern and hands it to you. "Make a wish. I won\'t ask what it is."'
-      : 'Bram has carved little wooden stands for every lantern. He pretends not to be proud of them.',
+      ? 'Mark lights a lantern and hands it to you. "Make a wish. I won\'t ask what it is."'
+      : 'Mark has carved little wooden stands for every lantern. He pretends not to be proud of them.',
     supper: close
-      ? 'Bram saves you a seat next to him. He passes you the bread before you even ask.'
-      : 'Bram built the long table himself. He knocks on it twice, for luck.',
+      ? 'Mark saves you a seat next to him. He passes you the bread before you even ask.'
+      : 'Mark built the long table himself. He knocks on it twice, for luck.',
     frost: close
-      ? 'Bram gives you a tiny carved snowflake on a ribbon. "For your window. So you think of... winter."'
-      : 'Bram is roasting chestnuts and burning about half of them. He offers you a good one.',
+      ? 'Mark gives you a tiny carved snowflake on a ribbon. "For your window. So you think of... winter."'
+      : 'Mark is roasting chestnuts and burning about half of them. He offers you a good one.',
   }[f.id];
   const opening = {
     blossom: ['Ribbons are strung between the lamp posts, and the fountain is full of petals.', 'Ivy is making flower crowns as fast as people can wear them.'],
@@ -56,7 +56,7 @@ function pages(f: Festival, s: GameState, shared?: CropId): string[] {
     frost: ['Frost sparkles on the cobbles. The square smells of cider and cinnamon.', 'Rosa is selling raffle tickets for a penny each. You buy one.'],
   }[f.id];
   const share = shared ? [`You add your ${CROPS[shared].name.toLowerCase()} to the table. It vanishes in minutes, and Rosa asks for the recipe.`] : [];
-  return [opening.join(' '), ...share, bram, REWARDS[f.id].line, 'A lovely day. You walk home feeling warm all the way through.'];
+  return [opening.join(' '), ...share, mark, REWARDS[f.id].line, 'A lovely day. You walk home feeling warm all the way through.'];
 }
 
 /**
