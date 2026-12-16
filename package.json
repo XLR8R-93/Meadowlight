@@ -1,6 +1,6 @@
 {
   "name": "meadowlight",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "private": true,
   "description": "A cosy, pressure-free farming and village life game",
   "type": "module",
@@ -9,14 +9,45 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "desktop": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win nsis portable --publish never"
   },
   "dependencies": {
     "phaser": "4.3.0"
   },
   "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "main": "electron/main.cjs",
+  "author": "Meadowlight",
+  "build": {
+    "appId": "game.meadowlight",
+    "productName": "Meadowlight",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "artifactName": "Meadowlight-${version}-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Meadowlight"
+    },
+    "portable": {
+      "artifactName": "Meadowlight-${version}-portable.exe"
+    }
   }
 }
