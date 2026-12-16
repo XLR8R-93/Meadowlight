@@ -2,19 +2,25 @@ import Phaser from 'phaser';
 import { Audio } from '../audio';
 import { PLAYER_SPEED, REACH_TILES, SAVE_KEY, TILE, WELCOME_BACK_MINUTES, ZOOM } from '../config';
 import { CROPS, CROP_ORDER, CropId, cropStage } from '../data/crops';
-import { DialogSpec, EV } from '../events';
+import { DialogSpec, EV, Prompt } from '../events';
 import { GameState, HOME_SPAWN, MapId, Storage, browserStorage, load, newGame, plotKey, save } from '../state/GameState';
 import { dateLabel } from '../systems/calendar';
-import { FarmAction, MorningReport, actionFor, apply, buySeeds, getPlot, shipAll, sleep } from '../systems/farm';
+import { FarmAction, MorningReport, actionFor, apply, buySeeds, getPlot, isRipe, shipAll, sleep } from '../systems/farm';
 import { goals } from '../systems/journal';
 import { lpcPiece } from '../world/autotile';
-import { ROSA } from '../world/interiors';
+import { APOLLO_HOME, ROSA } from '../world/interiors';
 import { getMap } from '../world/maps';
 import { Face, Hotspot, MapDef, Rect } from '../world/types';
 import { addFireflies, addGlow, addMood, addRain } from './fx';
 
 const DIR: Record<Face, [number, number]> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 const FEET = 26; // player sprite centre to feet
+interface Target { rect: Rect; label: string; ready: boolean; near: boolean; colour: number }
+const HOTSPOT_LABEL: Partial<Record<Hotspot['kind'], string>> = {
+  ship: 'Sell your crops', shop: 'Buy seeds from Rosa', sleep: 'Sleep until morning', note: 'Look', 'apollo-bed': 'Look',
+};
+const CREAM = 0xfff4d8, WATER = 0x7ec8ff, GOLD = 0xffd36a, DIM = 0xb8a898;
+
 const PET_LINES = [
   'Apollo leans into your hand and wags his tail.',
   'Apollo gives you a happy little woof.',
@@ -24,7 +30,7 @@ const PET_LINES = [
 const ROSA_LINES = [
   '"Seeds are fresh this morning, dear."',
   '"Pumpkins love patience. And a little rain."',
-  '"Apollo is always welcome in here. He keeps the mice honest."',
+  '"Give that lovely Apollo a scratch behind the ears for me."',
   '"Rainy days are for tea and planning, I always say."',
 ];
 
@@ -38,11 +44,13 @@ export class WorldScene extends Phaser.Scene {
   private store: Storage = browserStorage();
   private map!: MapDef;
   private player!: Phaser.Physics.Arcade.Sprite;
-  private apollo!: Phaser.GameObjects.Sprite;
-  private apolloIdle = 0;
+  private apollo?: Phaser.GameObjects.Sprite;
   private soil = new Map<string, Phaser.GameObjects.Image>();
   private crops = new Map<string, Phaser.GameObjects.Image>();
-  private cursorBox!: Phaser.GameObjects.Rectangle;
+  private highlight!: Phaser.GameObjects.Graphics;
+  private thirst = new Map<string, Phaser.GameObjects.Image>();
+  private lastPrompt = '';
+  private mouseMovedAt = -1e9;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private facing: Face = 'down';
   private walkTarget?: Phaser.Math.Vector2;
@@ -52,6 +60,10 @@ export class WorldScene extends Phaser.Scene {
   private leaving = false;
   private musicCheck = 0;
   private tall: Phaser.GameObjects.Image[] = [];
+  private camX = 0;
+  private camY = 0;
+  private trueX = 0;
+  private trueY = 0;
 
   constructor() {
     super('world');
@@ -64,7 +76,10 @@ export class WorldScene extends Phaser.Scene {
   create(data: WorldData) {
     this.soil.clear();
     this.crops.clear();
+    this.thirst.clear();
+    this.lastPrompt = '(new map)';
     this.tall = [];
+    this.trueX = this.trueY = 0;
     this.leaving = false;
     let firstBoot = false, awayMinutes = 0, loadedSave = true;
     if (!this.registry.get('state')) {
@@ -91,10 +106,19 @@ export class WorldScene extends Phaser.Scene {
     (this.player.body as Phaser.Physics.Arcade.Body).setSize(18, 10).setOffset(23, 50);
     this.physics.add.collider(this.player, this.buildSolids());
     this.player.play(`idle-${this.facing}`);
-    this.apollo = this.add.sprite(loc.x + 22, loc.y + 2, 'apollo', 8).setOrigin(0.5, 0.85);
+    // Draw the player on whole art pixels (no shimmer) while physics keeps the exact position.
+    this.events.on(Phaser.Scenes.Events.PRE_UPDATE, this.unsnap, this);
+    this.events.on(Phaser.Scenes.Events.POST_UPDATE, this.snap, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.events.off(Phaser.Scenes.Events.PRE_UPDATE, this.unsnap, this);
+      this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.snap, this);
+    });
+    this.apollo = this.map.id === 'home'
+      ? this.add.sprite(APOLLO_HOME.x, APOLLO_HOME.y, 'apollo', 15).setOrigin(0.5, 0.85).setDepth(APOLLO_HOME.y)
+      : undefined;
     if (this.map.id === 'shop') this.add.sprite(ROSA.x, ROSA.y - FEET, 'rosa', 4).play('rosa-idle').setDepth(ROSA.y);
 
-    this.cursorBox = this.add.rectangle(0, 0, TILE, TILE).setStrokeStyle(1, 0xfff4d8, 0.8).setDepth(7000).setVisible(false);
+    this.highlight = this.add.graphics().setDepth(7000);
     this.setupCamera();
     this.setupAtmosphere();
     this.setupInput();
@@ -173,6 +197,22 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  private snap() {
+    this.trueX = this.player.x;
+    this.trueY = this.player.y;
+    this.player.setPosition(Math.round(this.trueX), Math.round(this.trueY));
+    if (this.map.outdoor) {
+      const t = Math.min(1, (this.game.loop.delta / 1000) * 8);
+      this.camX += (this.trueX - this.camX) * t;
+      this.camY += (this.trueY - this.camY) * t;
+      this.cameras.main.centerOn(Math.round(this.camX), Math.round(this.camY));
+    }
+  }
+
+  private unsnap() {
+    if (this.trueX || this.trueY) this.player.setPosition(this.trueX, this.trueY);
+  }
+
   /** Trees and houses turn see-through while she stands behind them. */
   private fadeCanopies() {
     const f = this.feet();
@@ -215,6 +255,16 @@ export class WorldScene extends Phaser.Scene {
       existing.destroy();
       this.crops.delete(key);
     }
+    const needsWater = !!p.crop && !p.watered && !isRipe(p);
+    const drop = this.thirst.get(key);
+    if (needsWater && !drop) {
+      const d = this.add.image(tx * TILE + 16, ty * TILE + 2, 'thirsty').setDepth(6500).setAlpha(0.9);
+      this.tweens.add({ targets: d, y: d.y - 3, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: (tx + ty) * 60 });
+      this.thirst.set(key, d);
+    } else if (!needsWater && drop) {
+      drop.destroy();
+      this.thirst.delete(key);
+    }
   }
 
   private renderAround(tx: number, ty: number) {
@@ -227,7 +277,9 @@ export class WorldScene extends Phaser.Scene {
     cam.setZoom(ZOOM).setRoundPixels(true);
     if (this.map.outdoor) {
       cam.setBounds(0, 0, this.map.w * TILE, this.map.h * TILE);
-      cam.startFollow(this.player, true, 0.12, 0.12);
+      this.camX = this.player.x;
+      this.camY = this.player.y;
+      cam.centerOn(Math.round(this.camX), Math.round(this.camY));
       cam.setBackgroundColor('#2d3b2a');
     } else {
       cam.centerOn((this.map.w * TILE) / 2, (this.map.h * TILE) / 2 - 8);
@@ -277,7 +329,7 @@ export class WorldScene extends Phaser.Scene {
 
   // ---------- loop ----------
 
-  update(_t: number, dtMs: number) {
+  update() {
     const modal = this.registry.get('modal') as boolean;
     const k = this.keys;
     let vx = 0, vy = 0;
@@ -286,7 +338,10 @@ export class WorldScene extends Phaser.Scene {
       if (k.D.isDown || k.RIGHT.isDown) vx += 1;
       if (k.W.isDown || k.UP.isDown) vy -= 1;
       if (k.S.isDown || k.DOWN.isDown) vy += 1;
-      if (vx || vy) this.walkTarget = undefined;
+      if (vx || vy) {
+      this.walkTarget = undefined;
+      this.mouseMovedAt = -1e9;
+    }
       else if (this.walkTarget) {
         const f = this.feet();
         const dx = this.walkTarget.x - f.x, dy = this.walkTarget.y - f.y;
@@ -308,34 +363,20 @@ export class WorldScene extends Phaser.Scene {
     } else this.player.play(`idle-${this.facing}`, true);
     this.player.setDepth(this.feet().y);
     this.fadeCanopies();
-    this.followApollo(dtMs / 1000);
+    this.updateApollo();
     this.updateCursor();
     this.checkDoors();
     this.updateAudio();
   }
 
-  private followApollo(dt: number) {
+  /** Apollo dozes by the fire and sits up when she comes close. */
+  private updateApollo() {
+    if (!this.apollo) return;
     const f = this.feet();
-    const [bx, by] = DIR[this.facing];
-    const tx = f.x - bx * 26 + (by ? 22 : 0), ty = f.y - by * 18 + 4;
-    const dx = tx - this.apollo.x, dy = ty - this.apollo.y;
-    const d = Math.hypot(dx, dy);
-    if (d > 8) {
-      const speed = d > 90 ? PLAYER_SPEED * 1.6 : PLAYER_SPEED * 0.95;
-      const step = Math.min(d, speed * dt);
-      this.apollo.x += (dx / d) * step;
-      this.apollo.y += (dy / d) * step;
-      const dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
-      this.apollo.play(`dog-${dir}`, true);
-      this.apolloIdle = 0;
-    } else {
-      this.apolloIdle += dt;
-      this.apollo.stop();
-      if (this.apolloIdle > 2.5) this.apollo.setFrame(this.apollo.flipX ? 3 : 15);
-      else if (this.apolloIdle > 0.3) this.apollo.setFrame(11);
-    }
-    this.apollo.setDepth(this.apollo.y);
+    const near = Math.hypot(f.x - this.apollo.x, f.y - this.apollo.y) < 56;
+    this.apollo.setFrame(near ? 11 : 15);
   }
+
 
   private feet() {
     return { x: this.player.x, y: this.player.y + FEET };
@@ -363,13 +404,75 @@ export class WorldScene extends Phaser.Scene {
     return Math.hypot(x - f.x, y - f.y) <= REACH_TILES * TILE;
   }
 
-  private updateCursor() {
-    if (this.registry.get('modal')) return void this.cursorBox.setVisible(false);
+  /** What she would use right now: under the mouse if it moved recently, otherwise in front of her. */
+  private currentTarget(): { t?: Target; byMouse: boolean } {
+    const p = this.input.activePointer;
+    const byMouse = this.game.loop.time - this.mouseMovedAt < 4000 && !this.overUi(p);
+    if (byMouse) {
+      const w = this.cameras.main.getWorldPoint(p.x, p.y);
+      return { t: this.targetAt(w.x, w.y, this.inReach(w.x, w.y)), byMouse };
+    }
     const fr = this.front();
-    const t = this.fieldTileAt(fr.x, fr.y);
-    this.cursorBox.setVisible(!!t);
-    if (t) this.cursorBox.setPosition(t.tx * TILE + 16, t.ty * TILE + 16);
+    const f12 = this.front(12);
+    return { t: this.targetAt(fr.x, fr.y, true) ?? this.targetAt(f12.x, f12.y, true, true), byMouse };
   }
+
+  private targetAt(x: number, y: number, near: boolean, hotspotsOnly = false): Target | undefined {
+    const dog = this.apollo;
+    if (dog && !hotspotsOnly && Math.hypot(x - dog.x, y - (dog.y - 6)) < 30)
+      return { rect: { x: dog.x - 18, y: dog.y - 26, w: 36, h: 30 }, label: 'Pet Apollo', ready: true, near, colour: CREAM };
+    const hs = this.hotspotAt(x, y);
+    if (hs && HOTSPOT_LABEL[hs.kind]) return { rect: hs.rect, label: HOTSPOT_LABEL[hs.kind]!, ready: true, near, colour: CREAM };
+    if (hotspotsOnly) return undefined;
+    const tile = this.fieldTileAt(x, y);
+    if (!tile) return undefined;
+    const rect = { x: tile.tx * TILE, y: tile.ty * TILE, w: TILE, h: TILE };
+    const plot = getPlot(this.state, tile.tx, tile.ty);
+    const seedName = CROPS[this.seed].name.toLowerCase();
+    switch (actionFor(this.state, tile.tx, tile.ty, this.seed)) {
+      case 'till': return { rect, label: 'Till the soil', ready: true, near, colour: CREAM };
+      case 'plant': return { rect, label: `Plant ${seedName} seeds`, ready: true, near, colour: CREAM };
+      case 'water': return { rect, label: `Water the ${CROPS[plot.crop!.id].name.toLowerCase()}`, ready: true, near, colour: WATER };
+      case 'harvest': return { rect, label: `Harvest the ${CROPS[plot.crop!.id].name.toLowerCase()}`, ready: true, near, colour: GOLD };
+      default:
+        if (plot.tilled && !plot.crop) return { rect, label: `Out of ${seedName} seeds`, ready: false, near, colour: DIM };
+        return { rect, label: this.state.weather === 'rain' ? 'The rain watered this today' : 'Watered for today', ready: false, near, colour: WATER };
+    }
+  }
+
+  private updateCursor() {
+    const g = this.highlight;
+    g.clear();
+    const modal = !!this.registry.get('modal');
+    const { t, byMouse } = modal || this.leaving ? { t: undefined, byMouse: false } : this.currentTarget();
+    this.input.setDefaultCursor(t && byMouse ? 'pointer' : 'default');
+    let prompt: Prompt | null = null;
+    if (t) {
+      const r = t.rect, len = Math.min(8, r.w / 3, r.h / 3);
+      const alpha = !t.near ? 0.45 : 0.8 + 0.2 * Math.sin(this.game.loop.time / 220);
+      const corners = (inset: number, colour: number, a: number) => {
+        g.lineStyle(2, colour, a);
+        const x0 = r.x + inset, y0 = r.y + inset, x1 = r.x + r.w - inset, y1 = r.y + r.h - inset;
+        g.beginPath();
+        g.moveTo(x0, y0 + len); g.lineTo(x0, y0); g.lineTo(x0 + len, y0);
+        g.moveTo(x1 - len, y0); g.lineTo(x1, y0); g.lineTo(x1, y0 + len);
+        g.moveTo(x1, y1 - len); g.lineTo(x1, y1); g.lineTo(x1 - len, y1);
+        g.moveTo(x0 + len, y1); g.lineTo(x0, y1); g.lineTo(x0, y1 - len);
+        g.strokePath();
+      };
+      corners(2, 0x2a1e22, alpha * 0.5);
+      corners(1, t.colour, alpha);
+      prompt = t.near
+        ? { key: t.ready ? (byMouse ? 'Click' : 'E') : '', label: t.label, ready: t.ready }
+        : { key: '', label: `Walk closer to ${t.label[0].toLowerCase()}${t.label.slice(1)}`, ready: false };
+    }
+    const sig = prompt ? `${prompt.key}|${prompt.label}` : '';
+    if (sig !== this.lastPrompt) {
+      this.lastPrompt = sig;
+      this.game.events.emit(EV.prompt, prompt);
+    }
+  }
+
 
   private checkDoors() {
     if (this.leaving || this.registry.get('modal')) return;
@@ -399,7 +502,7 @@ export class WorldScene extends Phaser.Scene {
   private interact() {
     if (!this.canAct()) return;
     const fr = this.front();
-    if (Phaser.Math.Distance.Between(fr.x, fr.y, this.apollo.x, this.apollo.y - 6) < 22) return this.petApollo();
+    if (this.apollo && Phaser.Math.Distance.Between(fr.x, fr.y, this.apollo.x, this.apollo.y - 6) < 30) return this.petApollo();
     const hs = this.hotspotAt(fr.x, fr.y) ?? this.hotspotAt(this.front(12).x, this.front(12).y);
     if (hs) return this.useHotspot(hs);
     const t = this.fieldTileAt(fr.x, fr.y);
@@ -437,6 +540,7 @@ export class WorldScene extends Phaser.Scene {
     const n = action === 'water' ? 6 : 4;
     for (let i = 0; i < n; i++) {
       const s = this.add.image(x, y, action === 'water' ? 'raindrop' : 'sparkle').setDepth(7000);
+      if (action !== 'water') s.setTint(action === 'harvest' ? 0x9fd46a : 0x8a6a4a);
       if (action === 'water') s.setPosition(x - 10 + i * 4, y - 16);
       this.tweens.add({
         targets: s, x: action === 'water' ? s.x : x + (i - 1.5) * 10, y: action === 'water' ? y + 4 : y - 16,
@@ -451,9 +555,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private petApollo() {
+    const dog = this.apollo;
+    if (!dog) return;
     this.state.pettedApolloToday = true;
     for (let i = 0; i < 3; i++) {
-      const h = this.add.image(this.apollo.x + (i - 1) * 6, this.apollo.y - 22, 'glow').setScale(0.08).setTint(0xff7090).setDepth(7000).setBlendMode(Phaser.BlendModes.ADD);
+      const h = this.add.image(dog.x + (i - 1) * 6, dog.y - 22, 'glow').setScale(0.08).setTint(0xff7090).setDepth(7000).setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({ targets: h, y: h.y - 18, alpha: 0, duration: 900, delay: i * 120, onComplete: () => h.destroy() });
     }
     this.toast(PET_LINES[Math.floor(Math.random() * PET_LINES.length)]);
@@ -528,7 +634,7 @@ export class WorldScene extends Phaser.Scene {
     this.dialog({
       title: 'A letter on the table',
       body:
-        'Dear new neighbour,\n\nWelcome to Meadowlight! The old farm is yours now, and so is Apollo, who has been waiting by the gate for you all morning.\n\nGrow things at your own pace. Nothing here ever wilts, and nobody is ever in a hurry. Do come and say hello at the shop.\n\nWarmly,\nRosa',
+        'Dear new neighbour,\n\nWelcome to Meadowlight! The old farm is yours now, and so is Apollo, who has already claimed the spot by the fire.\n\nGrow things at your own pace. Nothing here ever wilts, and nobody is ever in a hurry. Do come and say hello at the shop.\n\nWarmly,\nRosa',
       options: [{ label: 'How do I play?', key: 'E', onPick: () => this.time.delayedCall(250, () => this.howToPlay()) }],
     });
   }
@@ -538,11 +644,13 @@ export class WorldScene extends Phaser.Scene {
       title: 'How to play',
       body: [
         'Walk: arrow keys or WASD, or click where you want to go.',
-        'Use: E or Space on whatever is in front of you, or click it.',
+        'Use: E or Space, or click. The box at the bottom says what will happen.',
+        'Your field is inside the wooden fence, just east of your house.',
+        'In the field, use a tile to till it, then again to plant, then again to water.',
+        'A blue drop over a crop means it is thirsty. Water it once a day.',
         'Hold the mouse and drag across the field to work a whole row.',
-        'Seeds: press 1, 2 or 3, or click the seed bar.',
+        'Seeds: press 1, 2 or 3, or click the seed bar. Rosa sells more in the village.',
         'Doors: just walk in. Your bed ends the day and saves.',
-        'Rosa sells seeds at the shop in the village, east along the road.',
         'Music: press M to turn sound on or off. Credits: press C.',
         '',
         'Your journal (top right) always has a few ideas for what to do next.',
@@ -590,7 +698,7 @@ export class WorldScene extends Phaser.Scene {
     if (!this.canAct() || this.overUi(p)) return;
     const wx = p.worldX, wy = p.worldY;
     if (this.inReach(wx, wy)) {
-      if (Phaser.Math.Distance.Between(wx, wy, this.apollo.x, this.apollo.y - 8) < 16) return this.petApollo();
+      if (this.apollo && Phaser.Math.Distance.Between(wx, wy, this.apollo.x, this.apollo.y - 8) < 18) return this.petApollo();
       const t = this.fieldTileAt(wx, wy);
       if (t) {
         const action = actionFor(this.state, t.tx, t.ty, this.seed);
@@ -607,6 +715,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private onPointerMove(p: Phaser.Input.Pointer) {
+    this.mouseMovedAt = this.game.loop.time;
     if (!p.isDown || !this.dragAction || !this.canAct()) return;
     const t = this.fieldTileAt(p.worldX, p.worldY);
     if (!t) return;

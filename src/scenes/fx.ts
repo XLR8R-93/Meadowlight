@@ -21,7 +21,6 @@ export function addMood(scene: Phaser.Scene, map: MapDef, weather: Weather) {
 const GLOW_STYLE: Record<Glow, { tex: string; scale: number; clear: number; rain: number; inside: number; flicker: number }> = {
   lantern: { tex: 'glow', scale: 1.1, clear: 0.28, rain: 0.7, inside: 0.6, flicker: 0.12 },
   window: { tex: 'glow', scale: 0.55, clear: 0.18, rain: 0.6, inside: 0.5, flicker: 0.05 },
-  mushroom: { tex: 'glow-blue', scale: 0.8, clear: 0.55, rain: 0.75, inside: 0.5, flicker: 0.25 },
   fire: { tex: 'glow', scale: 1.9, clear: 0.7, rain: 0.8, inside: 0.75, flicker: 0.18 },
   lamp: { tex: 'glow', scale: 1.0, clear: 0.5, rain: 0.6, inside: 0.55, flicker: 0.08 },
 };

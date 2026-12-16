@@ -19,6 +19,14 @@ export const EV = {
   toast: 'toast',
   dialog: 'dialog',
   selectSeed: 'select-seed',
+  prompt: 'prompt',
 } as const;
+
+/** The hint above the seed bar for whatever she is about to use. */
+export interface Prompt {
+  key: string;
+  label: string;
+  ready: boolean;
+}
 
 export type SelectSeed = (id: CropId) => void;

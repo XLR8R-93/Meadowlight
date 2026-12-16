@@ -14,6 +14,7 @@ export const FIELD = tiles(13, 9, 10, 7);
 export const POND = tiles(3, 21, 6, 5);
 const PATHS: Rect[] = [
   tiles(7, 9, 2, 10), // from her door
+  tiles(9, 11, 3, 2), // to the field gate
   tiles(7, 17, 39, 2), // the main road
   tiles(37, 11, 2, 7), // to the shop
   tiles(44, 11, 2, 7), // to the cottage
@@ -31,6 +32,32 @@ function house(atlas: 'house_home' | 'house_shop', left: number, top: number): {
     glows: [{ kind: 'window', x: left + 26, y: top + 130 }, { kind: 'window', x: left + 94, y: top + 130 }],
   };
   return { prop: p, door: { x: left + 46, y: top + 170, w: 28, h: 22 } };
+}
+
+/** A wooden fence one tile outside the field, with a gate on the left facing her house. */
+export const FIELD_GATE_ROWS = [FIELD.y + 2, FIELD.y + 3];
+function addFence(props: Prop[], solids: Rect[]) {
+  const x0 = FIELD.x - 1, x1 = FIELD.x + FIELD.w, y0 = FIELD.y - 1, y1 = FIELD.y + FIELD.h;
+  // Frames in fence.png (3 columns): 3 = post, 4 = post with rail down, 1 = rail, 6/8 = top corners, 12/14 = bottom corners.
+  const put = (tx: number, ty: number, frame: number) =>
+    props.push({ atlas: 'fence', frame: String(frame), x: tx * T + 16, y: ty * T + 32 });
+  for (let tx = x0; tx <= x1; tx++) {
+    put(tx, y0, tx === x0 ? 6 : tx === x1 ? 8 : 1);
+    put(tx, y1, tx === x0 ? 12 : tx === x1 ? 14 : 1);
+  }
+  for (let ty = y0 + 1; ty < y1; ty++) {
+    put(x1, ty, 4);
+    if (FIELD_GATE_ROWS.includes(ty)) continue;
+    put(x0, ty, FIELD_GATE_ROWS.includes(ty + 1) ? 3 : 4);
+  }
+  const top = y0 * T + 18, bottom = y1 * T + 18;
+  solids.push(
+    { x: x0 * T + 8, y: top, w: (x1 - x0) * T + 16, h: 10 },
+    { x: x0 * T + 8, y: bottom, w: (x1 - x0) * T + 16, h: 10 },
+    { x: x1 * T + 10, y: top, w: 12, h: bottom - top },
+    { x: x0 * T + 10, y: top, w: 12, h: FIELD_GATE_ROWS[0] * T - top },
+    { x: x0 * T + 10, y: (FIELD_GATE_ROWS[1] + 1) * T, w: 12, h: bottom - (FIELD_GATE_ROWS[1] + 1) * T },
+  );
 }
 
 export const HOME_DOOR_OUT = { x: 252, y: 304 };
@@ -77,15 +104,16 @@ export function buildOutdoors(): MapDef {
   };
   const chest = add(prop('village', 'chest', 160, 290));
   hotspots.push({ kind: 'ship', rect: grow(chest.solid!, 10) });
-  add(prop('village', 'doghouse', 372, 286), ["Apollo's kennel. He still prefers sleeping by your fireplace."]);
   add(prop('village', 'woodpile', 168, 232));
-  add(prop('village', 'scarecrow', 392, 300), ["Your scarecrow's hat has seen better days. The crows don't seem to mind."]);
-  add(prop('village', 'haybale', 770, 470));
+  add(prop('village', 'scarecrow', 800, 300), ["Your scarecrow's hat has seen better days. The crows don't seem to mind."]);
+  add(prop('village', 'haybale', 804, 470));
+  addFence(props, solids);
+  add(prop('village', 'sign_board', 11 * T + 6, 11 * T - 4), ['Your field. Till, plant and water anything inside the fence.', 'Crops grow a little every night.']);
   add(prop('decor', 'sunflower', 120, 300, { solid: undefined }));
   add(prop('decor', 'flower4', 330, 330, { solid: undefined }));
 
   // Road lamps and the village
-  for (const tx of [10, 18, 26, 34, 42]) {
+  for (const tx of [10, 26, 34, 42]) {
     add(prop('village', 'lamp_post', tx * T + 16, 16 * T + 10, { glows: [{ kind: 'lantern', x: tx * T + 16, y: 16 * T - 92 }] }));
   }
   add(prop('village', 'lamp_post', 36 * T, 12 * T - 6, { glows: [{ kind: 'lantern', x: 36 * T, y: 12 * T - 108 }] }));
@@ -93,7 +121,7 @@ export function buildOutdoors(): MapDef {
   add(prop('village', 'well', 34 * T, 13 * T), ['You peer into the old well.', 'Far below, something glimmers like a star.']);
   add(prop('village', 'bench', 41 * T + 16, 13 * T - 2));
   add(prop('village', 'cart', 47 * T, 15 * T));
-  add(prop('village', 'signpost', 29 * T + 16, 20 * T + 8), ['East: Meadowlight village.', 'South: the Whispering Grove.']);
+  add(prop('village', 'signpost', 29 * T + 16, 20 * T + 8), ['East: Meadowlight village.', 'South: the old oak grove.']);
 
   // The pond
   add(prop('decor', 'reeds', POND.x * T + 8, (POND.y + 1) * T, { solid: undefined }));
@@ -101,20 +129,20 @@ export function buildOutdoors(): MapDef {
   props.push({ atlas: 'decor', frame: 'lily', x: (POND.x + 2) * T, y: (POND.y + 3) * T, flat: true });
   props.push({ atlas: 'decor', frame: 'lily', x: (POND.x + 4) * T, y: (POND.y + 2) * T + 10, flat: true });
 
-  // The ancient tree in the grove, ringed by glowing mushrooms
+  // The great old oak in the grove, with mushrooms in its shade
   const elder = add(prop('decor', 'elder_tree', 32 * T + 4, 31 * T + 20),
-    ['The ancient tree hums softly.', 'Fireflies drift between its branches.'],
-    ['Rain drips through the leaves of the ancient tree.', 'It feels like it is listening.']);
+    ['This old oak has stood here for hundreds of years.', 'Birds are nesting high in its branches.'],
+    ['Rain drips softly through the leaves of the old oak.', 'It is dry and quiet underneath.']);
   void elder;
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
     const mx = 32 * T + Math.cos(a) * 120, my = 30 * T + Math.sin(a) * 50;
-    props.push({ atlas: 'decor', frame: `mush${(i % 4) + 1}`, x: mx, y: my, glows: [{ kind: 'mushroom', x: mx, y: my - 8 }] });
+    props.push({ atlas: 'decor', frame: `mush${(i % 4) + 1}`, x: mx, y: my });
   }
 
   // Trees: a forest wall around the edge, a grove in the south-east, a few around the farm
   const r = rng(7);
-  const keepClear = [...PATHS.map((p) => grow(px(p), 40)), grow(px(FIELD), 30), grow(px(POND), 30),
+  const keepClear = [...PATHS.map((p) => grow(px(p), 40)), grow(px(FIELD), 72), grow(px(POND), 30),
     { x: 150, y: 60, w: 260, h: 260 }, { x: 1120, y: 120, w: 400, h: 260 }, { x: 880, y: 760, w: 300, h: 400 }];
   const blocked = (x: number, y: number) => keepClear.some((k) => x > k.x && x < k.x + k.w && y > k.y && y < k.y + k.h);
   const placed: Array<{ x: number; y: number }> = [];

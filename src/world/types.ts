@@ -2,8 +2,8 @@ import { MapId } from '../state/GameState';
 
 export interface Rect { x: number; y: number; w: number; h: number }
 export type Ground = 'grass' | 'path' | 'water' | 'field';
-export type Atlas = 'decor' | 'village' | 'interior' | 'house_home' | 'house_shop';
-export type Glow = 'lantern' | 'mushroom' | 'window' | 'fire' | 'lamp';
+export type Atlas = 'decor' | 'village' | 'interior' | 'house_home' | 'house_shop' | 'fence';
+export type Glow = 'lantern' | 'window' | 'fire' | 'lamp';
 export type Face = 'up' | 'down' | 'left' | 'right';
 
 /** A sprite placed by its bottom centre (x, y), sorted by y so she walks behind and in front of it. */

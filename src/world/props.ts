@@ -6,7 +6,7 @@ const FOOTPRINT: Record<string, [number, number, number]> = {
   elder_tree: [64, 22, 40], tall_tree: [30, 14, 18], pine: [16, 10, 8], round_tree: [18, 12, 14],
   small_tree: [20, 12, 12], bush_round: [70, 22, 10], bush1: [44, 16, 6], bush2: [44, 16, 6], bush3: [44, 16, 6],
   log: [90, 22, 14], stump: [34, 14, 10], well: [56, 30, 4], haybale: [56, 30, 6], doghouse: [56, 30, 4],
-  scarecrow: [12, 8, 2], woodpile: [40, 22, 2], cart: [80, 26, 8], fountain: [56, 36, 6], signpost: [50, 18, 4],
+  scarecrow: [12, 8, 2], woodpile: [40, 22, 2], cart: [80, 26, 8], fountain: [56, 36, 6], signpost: [10, 8, 2], sign_board: [10, 8, 2],
   chest: [56, 30, 4], lamp_post: [12, 10, 2], bench: [56, 14, 2],
 };
 

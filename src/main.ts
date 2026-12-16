@@ -12,9 +12,18 @@ const game = new Phaser.Game({
   pixelArt: true,
   backgroundColor: '#2b2233',
   physics: { default: 'arcade', arcade: { debug: false } },
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.CENTER_BOTH },
   scene: [BootScene, WorldScene, UIScene],
 });
+
+// Scale the game by whole art pixels only (each art pixel is 2 canvas pixels),
+// so pixel art stays crisp and never shimmers when the view scrolls.
+const fit = () => {
+  const k = Math.max(1, Math.floor(Math.min(window.innerWidth / (VIEW_W / 2), window.innerHeight / (VIEW_H / 2))));
+  game.scale.setZoom(k / 2);
+};
+window.addEventListener('resize', fit);
+fit();
 
 // Handy for testing in the browser console.
 (window as unknown as { game: Phaser.Game }).game = game;

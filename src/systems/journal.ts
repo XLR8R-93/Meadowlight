@@ -14,7 +14,7 @@ export function goals(s: GameState): string[] {
   const produce = CROP_ORDER.reduce((n, c) => n + s.produce[c], 0);
 
   const out: string[] = [];
-  if (!s.pettedApolloToday) out.push('Say good morning to Apollo');
+  if (!s.pettedApolloToday) out.push('Say good morning to Apollo by the fire');
   if (ripe.length) out.push(`Harvest your ripe crops (${ripe.length})`);
   if (produce) out.push('Put your harvest in the shipping crate');
   if (s.weather === 'rain' && planted.length) out.push('Rain is watering your crops today');

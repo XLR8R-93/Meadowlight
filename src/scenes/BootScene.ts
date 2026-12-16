@@ -20,6 +20,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('player', A + 'player_walk.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('player_idle', A + 'player_idle.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('rosa', A + 'rosa_idle.png', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('fence', A + 'fence.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('apollo', A + 'apollo.png', { frameWidth: 32, frameHeight: 32 });
     this.load.image('terrain', A + 'terrain.png');
     this.load.image('soil', A + 'soil.png');
@@ -70,7 +71,6 @@ export class BootScene extends Phaser.Scene {
       tex.refresh();
     };
     radial('glow', 128, [[0, 'rgba(255,214,140,1)'], [0.35, 'rgba(255,180,90,0.45)'], [1, 'rgba(255,160,60,0)']]);
-    radial('glow-blue', 64, [[0, 'rgba(170,230,255,1)'], [0.4, 'rgba(110,190,255,0.4)'], [1, 'rgba(90,160,255,0)']]);
     radial('firefly', 16, [[0, 'rgba(255,255,200,1)'], [0.3, 'rgba(230,255,120,0.8)'], [1, 'rgba(180,255,80,0)']]);
     const drop = this.textures.createCanvas('raindrop', 2, 10)!;
     const dc = drop.getContext();
@@ -80,12 +80,23 @@ export class BootScene extends Phaser.Scene {
     dc.fillStyle = g;
     dc.fillRect(0, 0, 2, 10);
     drop.refresh();
-    const sp = this.textures.createCanvas('sparkle', 5, 5)!;
+    // A soft round puff for soil and leaves (tinted per action).
+    const sp = this.textures.createCanvas('sparkle', 4, 4)!;
     const sc = sp.getContext();
-    sc.fillStyle = '#fffbe6';
-    sc.fillRect(2, 0, 1, 5);
-    sc.fillRect(0, 2, 5, 1);
+    sc.fillStyle = '#ffffff';
+    sc.fillRect(1, 0, 2, 4);
+    sc.fillRect(0, 1, 4, 2);
     sp.refresh();
+    // A little water drop shown over thirsty crops.
+    const td = this.textures.createCanvas('thirsty', 7, 9)!;
+    const tc = td.getContext();
+    const rows = ['...#...', '...#...', '..###..', '.##o##.', '.#o###.', '#######', '#######', '.#####.', '..###..'];
+    rows.forEach((r, y) => [...r].forEach((ch, x) => {
+      if (ch === '.') return;
+      tc.fillStyle = ch === 'o' ? '#e8f6ff' : '#4fa3e0';
+      tc.fillRect(x, y, 1, 1);
+    }));
+    td.refresh();
   }
 
   private makeAnims() {

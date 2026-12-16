@@ -160,7 +160,7 @@
     "h": 64
    }
   },
-  "signpost": {
+  "chest": {
    "frame": {
     "x": 480,
     "y": 0,
@@ -180,29 +180,9 @@
     "h": 64
    }
   },
-  "chest": {
-   "frame": {
-    "x": 546,
-    "y": 0,
-    "w": 64,
-    "h": 64
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 64,
-    "h": 64
-   },
-   "sourceSize": {
-    "w": 64,
-    "h": 64
-   }
-  },
   "lantern": {
    "frame": {
-    "x": 612,
+    "x": 546,
     "y": 0,
     "w": 32,
     "h": 32
@@ -222,7 +202,7 @@
   },
   "bench": {
    "frame": {
-    "x": 646,
+    "x": 580,
     "y": 0,
     "w": 64,
     "h": 32
@@ -237,6 +217,46 @@
    },
    "sourceSize": {
     "w": 64,
+    "h": 32
+   }
+  },
+  "signpost": {
+   "frame": {
+    "x": 646,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 32,
+    "h": 32
+   }
+  },
+  "sign_board": {
+   "frame": {
+    "x": 680,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 32,
+    "h": 32
+   },
+   "sourceSize": {
+    "w": 32,
     "h": 32
    }
   }

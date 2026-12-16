@@ -34,7 +34,7 @@ export function buildHome(): MapDef {
     id: 'home', name: 'Your cottage', w: ROOM_W, h: ROOM_H, outdoor: false,
     room: { wallRows: 3, exit: { tx: 4 } },
     props,
-    solids: roomSolids(),
+    solids: [...roomSolids(), { x: 194, y: 120, w: 26, h: 12 }],
     hotspots: [
       { kind: 'door', auto: true, rect: { x: 128, y: 246, w: 32, h: 20 }, target: { map: 'outdoors', ...HOME_DOOR_OUT, face: 'down' } },
       { kind: 'sleep', rect: { x: 14, y: 92, w: 68, h: 72 } },
@@ -47,6 +47,8 @@ export function buildHome(): MapDef {
 }
 
 export const ROSA = { x: 128, y: 122 };
+/** Apollo's spot by the fire (feet position). He stays at home. */
+export const APOLLO_HOME = { x: 206, y: 130 };
 
 export function buildShop(): MapDef {
   const props: Prop[] = [

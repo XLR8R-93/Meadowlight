@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '../config';
 import { CROPS, CROP_ORDER, CropId } from '../data/crops';
-import { DialogSpec, EV } from '../events';
+import { DialogSpec, EV, Prompt } from '../events';
 import { GameState } from '../state/GameState';
 import { dateLabel } from '../systems/calendar';
 import { goals } from '../systems/journal';
@@ -27,6 +27,7 @@ export class UIScene extends Phaser.Scene {
   private dialogBox?: Phaser.GameObjects.Container;
   private dialogKeys: Array<{ key: string; pick: () => void }> = [];
   private queue: DialogSpec[] = [];
+  private promptBox?: Phaser.GameObjects.Container;
 
   constructor() {
     super('ui');
@@ -35,6 +36,7 @@ export class UIScene extends Phaser.Scene {
   create() {
     this.game.events.on(EV.changed, () => this.drawHud());
     this.game.events.on(EV.toast, (m: string) => this.toast(m));
+    this.game.events.on(EV.prompt, (p: Prompt | null) => this.showPrompt(p));
     this.game.events.on(EV.dialog, (d: DialogSpec) => this.openDialog(d));
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => this.onKey(e));
     this.drawHud();
@@ -103,13 +105,46 @@ export class UIScene extends Phaser.Scene {
     ]);
   }
 
+  // ---------- action prompt ----------
+
+  /** A small pill above the seed bar naming what E (or a click) will do. */
+  private showPrompt(p: Prompt | null) {
+    this.promptBox?.destroy();
+    this.promptBox = undefined;
+    if (!p) return;
+    const c = this.add.container(0, 0);
+    const label = text(this, 0, 0, p.label, 15, p.ready ? INK : '#8a6a5a', p.ready);
+    let keyW = 0;
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    if (p.key) {
+      const k = text(this, 0, 0, p.key, 13, '#fff6e8', true);
+      keyW = Math.max(24, k.width + 14);
+      const kg = this.add.graphics();
+      kg.fillStyle(0x8a5a3a, 1).fillRoundedRect(0, 0, keyW, 22, 6);
+      kg.fillStyle(0x6a422a, 1).fillRoundedRect(0, 18, keyW, 4, { tl: 0, tr: 0, bl: 6, br: 6 });
+      k.setPosition(keyW / 2, 10).setOrigin(0.5);
+      parts.push(kg, k);
+    }
+    const w = 24 + (keyW ? keyW + 10 : 0) + label.width, h = 34;
+    const x = (VIEW_W - w) / 2, y = VIEW_H - 64 - 40 - h - 8;
+    c.add(panel(this, x, y, w, h, 0.92));
+    for (const o of parts) {
+      (o as Phaser.GameObjects.Graphics).x += x + 12;
+      (o as Phaser.GameObjects.Graphics).y += y + 6;
+      c.add(o);
+    }
+    label.setPosition(x + 12 + (keyW ? keyW + 10 : 0), y + 8);
+    c.add(label);
+    this.promptBox = c;
+  }
+
   // ---------- toast ----------
 
   private toast(msg: string) {
     this.toastText?.destroy();
     const t = text(this, VIEW_W / 2, 0, msg, 16).setOrigin(0.5, 0).setWordWrapWidth(560);
     const w = Math.min(600, t.width + 32), h = t.height + 18;
-    const y = VIEW_H - 150 - h;
+    const y = VIEW_H - 160 - h;
     t.setY(y + 9);
     const c = this.add.container(0, 0, [panel(this, VIEW_W / 2 - w / 2, y, w, h), t]);
     this.toastText = c;
