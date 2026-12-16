@@ -10,7 +10,7 @@ describe('seasons', () => {
   it('turns every 28 days and loops back to spring', () => {
     expect(seasonOf(1)).toBe('Spring');
     expect(seasonOf(29)).toBe('Summer');
-    expect(dateLabel(57)).toBe('Autumn, day 1');
+    expect(dateLabel(57)).toBe('Autumn, Day 1');
     expect(seasonOf(113)).toBe('Spring');
   });
 

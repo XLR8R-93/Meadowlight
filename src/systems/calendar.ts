@@ -7,7 +7,7 @@ export const dayOfSeason = (day: number) => ((day - 1) % DAYS_PER_SEASON) + 1;
 export const yearOf = (day: number) => Math.floor((day - 1) / (DAYS_PER_SEASON * SEASONS.length)) + 1;
 
 export function dateLabel(day: number): string {
-  return `${seasonOf(day)}, day ${dayOfSeason(day)}`;
+  return `${seasonOf(day)}, Day ${dayOfSeason(day)}`;
 }
 
 export interface Festival {

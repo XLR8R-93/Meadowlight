@@ -1054,7 +1054,7 @@ export class WorldScene extends Phaser.Scene {
   private calendar() {
     const day = this.state.day;
     const next = nextFestival(day);
-    const lines = FESTIVALS.map((f) => `${f.season} ${f.day}: ${f.name}. ${f.blurb}`);
+    const lines = FESTIVALS.map((f) => `${f.season}, Day ${f.day}: ${f.name}. ${f.blurb}`);
     const seeds = seasonCrops(this.season).map((c) => CROPS[c].name.toLowerCase()).join(', ');
     this.dialog({
       title: `Calendar: ${dateLabel(day)}`,

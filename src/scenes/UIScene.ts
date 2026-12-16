@@ -13,6 +13,8 @@ const FONT = '"Trebuchet MS", "Segoe UI", sans-serif';
 const INK = '#4a3442';
 const PANEL = 0xfff6e8;
 const EDGE = 0xc99a6a;
+/** Name plate colours for each speaker. */
+const PLATE: Record<string, number> = { bram: 0x8a5a3a, ivy: 0x5f8a42, tobias: 0x4a6a8a, rosa: 0xa04a5a };
 
 const text = (scene: Phaser.Scene, x: number, y: number, s: string, size = 16, colour = INK, bold = false) =>
   scene.add.text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, color: colour, fontStyle: bold ? 'bold' : 'normal' });
@@ -77,11 +79,21 @@ export class UIScene extends Phaser.Scene {
 
     // Journal
     const ideas = goals(s);
-    const jh = 44 + ideas.length * 26;
     const jx = VIEW_W - 332;
-    c.add(panel(this, jx, 12, 320, jh));
+    const jp = panel(this, jx, 12, 320, 10);
+    c.add(jp);
     c.add(text(this, jx + 14, 20, 'Journal', 18, INK, true));
-    ideas.forEach((g, i) => c.add(text(this, jx + 14, 48 + i * 26, `• ${g}`, 15)));
+    let jy = 48;
+    for (const g of ideas) {
+      // A bullet with the text wrapped beside it, so long ideas never run off the panel.
+      c.add(text(this, jx + 14, jy, '\u2022', 15));
+      const t = text(this, jx + 28, jy, g, 15).setWordWrapWidth(278);
+      c.add(t);
+      jy += t.height + 8;
+    }
+    const jh = jy + 4 - 12;
+    jp.destroy();
+    c.addAt(panel(this, jx, 12, 320, jh), 0);
 
     // Tool bar: hoe, watering can, then seed bags
     const order = heldOrder(s);
@@ -98,7 +110,11 @@ export class UIScene extends Phaser.Scene {
       g.lineStyle(on ? 3 : 1, on ? 0xe08a3a : EDGE, 1).strokeRoundedRect(x, y, slot, slot, 8);
       c.add(g);
       if (isSeed(h)) {
-        c.add(this.add.image(x + slot / 2, y + slot / 2 - 2, 'crops', `${h}-icon`).setScale((slot - 12) / 50));
+        {
+          const ic = this.add.image(x + slot / 2, y + slot / 2, 'crops', `${h}-icon`);
+          ic.setScale(Math.min((slot - 18) / ic.width, (slot - 18) / ic.height, 1.6));
+          c.add(ic);
+        }
         c.add(text(this, x + slot - 6, y + slot - 18, `x${s.seeds[h]}`, 14, INK, true).setOrigin(1, 0));
       } else c.add(this.add.image(x + slot / 2, y + slot / 2, 'tool_icons', h === 'hoe' ? 0 : 1).setScale(h === 'hoe' ? 1.3 : 1.6));
       c.add(text(this, x + 5, y + 2, String(i + 1), 12, '#8a6a5a', true));
@@ -183,6 +199,18 @@ export class UIScene extends Phaser.Scene {
 
   // ---------- dialog ----------
 
+  /** Who is speaking, from the dialog title ("Bram", "Bram, woodworker"), for the portrait and name plate. */
+  private speakerOf(title: string): { id: string; name: string } | undefined {
+    const m = /^(Bram|Ivy|Tobias|Rosa)(?!')\b/.exec(title);
+    return m ? { id: m[1].toLowerCase(), name: m[1] } : undefined;
+  }
+
+  /**
+   * Dialogue in the style of a classic adventure game. People speak from a box along the bottom of
+   * the screen, with their portrait and a name plate, and the words type out. Menus, letters and the
+   * shop use a framed window in the middle. Choices sit in a list with a cursor: W/S or the arrows
+   * move it, E, Space or Enter pick, number keys and the mouse work too.
+   */
   private openDialog(spec: DialogSpec) {
     if (this.dialogBox) {
       this.queue.push(spec);
@@ -191,53 +219,153 @@ export class UIScene extends Phaser.Scene {
     this.registry.set('modal', true);
     const c = this.add.container(0, 0);
     this.dialogBox = c;
-    c.add(this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x1e1428, 0.45).setOrigin(0).setInteractive());
+    const who = this.speakerOf(spec.title);
+    c.add(this.add.rectangle(0, 0, VIEW_W, VIEW_H, 0x1e1428, who ? 0.18 : 0.45).setOrigin(0).setInteractive());
 
-    const w = 560;
-    const body = text(this, 0, 0, spec.body, 16).setWordWrapWidth(w - 48).setLineSpacing(4);
-    const btnH = 40, btnGap = 10;
-    const h = 72 + body.height + 24 + spec.options.length * (btnH + btnGap);
-    const x = (VIEW_W - w) / 2, y = Math.max(20, (VIEW_H - h) / 2);
-    c.add(panel(this, x, y, w, h, 1));
-    c.add(text(this, x + 24, y + 20, spec.title, 22, INK, true));
-    body.setPosition(x + 24, y + 60);
+    const frame = (x: number, y: number, w: number, h: number) => {
+      const g = this.add.graphics();
+      g.fillStyle(0x000000, 0.25).fillRoundedRect(x + 3, y + 5, w, h, 14);
+      g.fillStyle(0x5a3a2c, 1).fillRoundedRect(x, y, w, h, 14);
+      g.fillStyle(0x7a5238, 1).fillRoundedRect(x + 3, y + 3, w - 6, h - 6, 12);
+      g.fillStyle(PANEL, 1).fillRoundedRect(x + 8, y + 8, w - 16, h - 16, 9);
+      g.lineStyle(1, 0xd9b27a, 1).strokeRoundedRect(x + 12, y + 12, w - 24, h - 24, 7);
+      return g;
+    };
+    const plate = (x: number, y: number, label: string, colour: number) => {
+      const t = text(this, 0, 0, label, 18, '#fff6e8', true);
+      const pw = t.width + 36;
+      const g = this.add.graphics();
+      g.fillStyle(0x3a2420, 1).fillRoundedRect(x - 2, y - 2, pw + 4, 36, 10);
+      g.fillStyle(colour, 1).fillRoundedRect(x, y, pw, 32, 9);
+      g.lineStyle(1, 0xffe2b0, 0.7).strokeRoundedRect(x + 3, y + 3, pw - 6, 26, 7);
+      t.setPosition(x + 18, y + 6);
+      c.add([g, t]);
+    };
+
+    const opts = spec.options;
+    const big = !who;
+    const boxW = big ? 600 : VIEW_W - 80;
+    const textX = who ? 196 : 28;
+    const body = text(this, 0, 0, '', who ? 18 : 16).setWordWrapWidth(boxW - textX - 36).setLineSpacing(5);
+    const full = body.getWrappedText(spec.body).join('\n');
+    body.setText(full);
+    const bodyH = body.height;
+    body.setText('');
+
+    // Choices: under the text in windows; in their own little window above the box when someone speaks.
+    const optH = 34, optGap = 6;
+    const listH = opts.length * (optH + optGap) - optGap;
+    let boxH: number, bx: number, by: number, listX: number, listY: number, listW: number;
+    if (who) {
+      boxH = Math.max(176, bodyH + 76);
+      bx = 40; by = VIEW_H - boxH - 24;
+      listW = Math.min(420, Math.max(...opts.map((o) => text(this, 0, 0, o.label, 16, INK, true).setVisible(false).width)) + 90);
+      listX = bx + boxW - listW; listY = by - listH - 34;
+    } else {
+      boxH = 84 + bodyH + (opts.length ? listH + 26 : 0);
+      bx = (VIEW_W - boxW) / 2; by = Math.max(24, (VIEW_H - boxH) / 2);
+      listW = boxW - 56; listX = bx + 28; listY = by + 66 + bodyH + 18;
+    }
+    c.add(frame(bx, by, boxW, boxH));
+    if (who) {
+      // Portrait: the speaker's face, framed, on the left of the box.
+      const px = bx + 26, py = by + 24, ps = boxH - 48;
+      const g = this.add.graphics();
+      g.fillStyle(0xe9d2ae, 1).fillRoundedRect(px, py, ps, ps, 8);
+      g.lineStyle(3, 0x7a5238, 1).strokeRoundedRect(px, py, ps, ps, 8);
+      c.add(g);
+      const key = who.id === 'rosa' ? 'rosa' : `${who.id}_idle`;
+      const img = this.add.image(px + ps / 2, py + ps / 2 + 6, key, 4).setCrop(14, 4, 36, 40);
+      img.setScale((ps - 8) / 40);
+      c.add(img);
+      plate(bx + 26, by - 22, who.name, PLATE[who.id] ?? 0x7a5a6a);
+    } else {
+      plate(bx + 22, by - 18, spec.title, 0x7a5a6a);
+    }
+    body.setPosition(bx + textX, by + (who ? 30 : 52));
     c.add(body);
 
+    // Type the words out; any key finishes the line at once.
+    let shown = 0;
+    this.typing = true;
+    const arrow = text(this, bx + boxW - 40, by + boxH - 40, '▼', 16, '#a0704a').setVisible(false);
+    c.add(arrow);
+    this.tweens.add({ targets: arrow, y: arrow.y + 4, duration: 420, yoyo: true, repeat: -1 });
+    const done = () => {
+      this.typing = false;
+      body.setText(full);
+      arrow.setVisible(!!who && opts.length === 1);
+      list.setVisible(true);
+    };
+    this.finishTyping = done;
+    const timer = this.time.addEvent({
+      delay: 16, loop: true, callback: () => {
+        if (!this.typing) return timer.remove();
+        shown = Math.min(full.length, shown + 2);
+        body.setText(full.slice(0, shown));
+        if (shown >= full.length) { done(); timer.remove(); }
+      },
+    });
+
+    const list = this.add.container(0, 0).setVisible(false);
+    c.add(list);
+    if (who && opts.length > 1) list.add(frame(listX - 14, listY - 14, listW + 28, listH + 28));
     this.dialogKeys = [];
-    spec.options.forEach((o, i) => {
-      const by = y + 72 + body.height + 16 + i * (btnH + btnGap);
+    this.choiceDraw = [];
+    opts.forEach((o, i) => {
+      const y = listY + i * (optH + optGap);
       const g = this.add.graphics();
-      const draw = (hover: boolean) => {
+      const label = text(this, listX + 30, y + 7, o.label, 16, INK, true);
+      const cursor = text(this, listX + 10, y + 7, '▶', 14, '#c0603a');
+      const keyLabel = text(this, listX + listW - 12, y + 8, o.key === 'ESC' ? 'Esc' : o.key, 13, '#a08070', true).setOrigin(1, 0);
+      const draw = (on: boolean) => {
         g.clear();
-        g.fillStyle(hover ? 0xffd89a : 0xf6e2c0, 1).fillRoundedRect(x + 24, by, w - 48, btnH, 8);
-        g.lineStyle(2, EDGE, 1).strokeRoundedRect(x + 24, by, w - 48, btnH, 8);
+        g.fillStyle(on ? 0xffdca0 : 0xf6e6cc, on ? 1 : 0.9).fillRoundedRect(listX, y, listW, optH, 8);
+        g.lineStyle(on ? 2 : 1, on ? 0xd08a4a : EDGE, 1).strokeRoundedRect(listX, y, listW, optH, 8);
+        cursor.setVisible(on);
       };
-      draw(false);
-      c.add(g);
-      c.add(text(this, x + 40, by + 10, o.label, 17, INK, true));
-      const keyLabel = o.key === 'ESC' ? 'Esc' : o.key;
-      c.add(text(this, x + w - 40, by + 11, keyLabel, 14, '#8a6a5a', true).setOrigin(1, 0));
       const pick = () => {
         Audio.get(this.game).sfx('click', 0.45);
         this.closeDialog(o.onPick);
       };
-      const zone = this.add.zone(x + 24, by, w - 48, btnH).setOrigin(0).setInteractive({ useHandCursor: true });
-      zone.on('pointerover', () => draw(true));
-      zone.on('pointerout', () => draw(false));
-      zone.on('pointerdown', pick);
-      c.add(zone);
+      const zone = this.add.zone(listX, y, listW, optH).setOrigin(0).setInteractive({ useHandCursor: true });
+      zone.on('pointerover', () => this.select(i));
+      zone.on('pointerdown', () => (this.typing ? done() : pick()));
+      list.add([g, cursor, label, keyLabel, zone]);
       this.dialogKeys.push({ key: o.key, pick });
+      this.choiceDraw.push(draw);
     });
+    // Clicking the speech box itself also moves things along.
+    const boxZone = this.add.zone(bx, by, boxW, boxH).setOrigin(0).setInteractive();
+    boxZone.on('pointerdown', () => (this.typing ? done() : opts.length === 1 && this.dialogKeys[0].pick()));
+    c.add(boxZone);
+    const start = Math.max(0, opts.findIndex((o) => o.key === 'E'));
+    this.select(start);
+  }
+
+  private typing = false;
+  private finishTyping?: () => void;
+  private choiceDraw: Array<(on: boolean) => void> = [];
+  private selected = 0;
+
+  private select(i: number) {
+    if (!this.choiceDraw.length) return;
+    this.selected = (i + this.choiceDraw.length) % this.choiceDraw.length;
+    this.choiceDraw.forEach((d, j) => d(j === this.selected));
   }
 
   private onKey(e: KeyboardEvent) {
     if (!this.dialogBox) return;
     const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
-    const map: Record<string, string> = { Escape: 'ESC', ' ': 'E', Enter: 'E' };
-    const want = map[k] ?? k;
-    const hit = this.dialogKeys.find((d) => d.key === want) ??
-      (want === 'E' && this.dialogKeys.length === 1 ? this.dialogKeys[0] : undefined) ??
-      (want === 'ESC' ? this.dialogKeys.at(-1) : undefined);
+    if (this.typing) {
+      if ([' ', 'E', 'Enter'].includes(k)) this.finishTyping?.();
+      return;
+    }
+    if (k === 'W' || k === 'ArrowUp') return this.select(this.selected - 1);
+    if (k === 'S' || k === 'ArrowDown') return this.select(this.selected + 1);
+    if (k === ' ' || k === 'E' || k === 'Enter') return this.dialogKeys[this.selected]?.pick();
+    const want = k === 'Escape' ? 'ESC' : k;
+    const hit = this.dialogKeys.find((d) => d.key === want) ?? (want === 'ESC' ? this.dialogKeys.at(-1) : undefined);
     hit?.pick();
   }
 

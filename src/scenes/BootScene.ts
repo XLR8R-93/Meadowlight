@@ -84,9 +84,25 @@ export class BootScene extends Phaser.Scene {
     for (const id of CROP_ORDER) {
       const col = CROPS[id].sheetCol;
       rows.forEach((y, st) => crops.add(`${id}-${st}`, 0, col * 32, y, 32, 64));
-      // Tool bar icon: the ripe plant without most of its soil mound.
-      crops.add(`${id}-icon`, 0, col * 32, 196, 32, 50);
+      // Tool bar icon: the ripe plant, trimmed to its visible pixels so every icon centres the same way.
+      const b = this.opaqueBounds('crops', col * 32, 192, 32, 64);
+      crops.add(`${id}-icon`, 0, b.x, b.y, b.w, b.h);
     }
+  }
+
+  /** The smallest rectangle inside a region of a texture that has visible pixels. */
+  private opaqueBounds(key: string, x: number, y: number, w: number, h: number) {
+    const src = this.textures.get(key).getSourceImage() as HTMLImageElement;
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d')!;
+    ctx.drawImage(src, x, y, w, h, 0, 0, w, h);
+    const d = ctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3] > 40) {
+      x0 = Math.min(x0, i); y0 = Math.min(y0, j); x1 = Math.max(x1, i); y1 = Math.max(y1, j);
+    }
+    return x1 < 0 ? { x, y, w, h } : { x: x + x0, y: y + y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
   }
 
   private makeGlowTextures() {

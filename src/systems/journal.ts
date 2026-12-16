@@ -39,11 +39,12 @@ export function goals(s: GameState): string[] {
   if (s.friends.bram?.met && !s.farm.building && s.farm.built.length < BUILD_ORDER.length && s.gold >= 150)
     out.push(s.farm.built.length ? 'Bram can build more for your farm' : 'Ask Bram to build something for your farm');
   const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain') && !g.startsWith('Look for wild') && !g.includes('Bram')).length;
-  if (farmGoals === 0) out.push('All done! Go to bed whenever you like');
   const event = eventGoal(s);
   const social = event && (canJoin(s) || isWeddingDay(s)) ? undefined : socialGoal(s);
-  const keep = 3 - (event ? 1 : 0) - (social ? 1 : 0);
-  return [...(event ? [event] : []), ...out.slice(0, keep), ...(social ? [social] : [])];
+  // Bedtime always comes last: it is the end of the day.
+  const bed = farmGoals === 0 ? 'All done! Go to bed whenever you like' : undefined;
+  const room = Math.max(0, 3 - (event ? 1 : 0) - (social ? 1 : 0) - (bed ? 1 : 0));
+  return [event, ...out.slice(0, room), social, bed].filter((g): g is string => !!g).slice(0, 3);
 }
 
 /** Festivals: join today's, or a heads-up the day before. */
