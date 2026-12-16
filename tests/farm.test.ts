@@ -142,3 +142,17 @@ describe('save slots', () => {
     expect(store.getItem('old-key')).toBe(null);
   });
 });
+
+describe('rain', () => {
+  it('waters soil tilled and seeds planted while it is raining', async () => {
+    const { newGame } = await import('../src/state/GameState');
+    const { apply, getPlot } = await import('../src/systems/farm');
+    const s = newGame();
+    s.weather = 'rain';
+    apply(s, 15, 10, 'till', 'hoe');
+    expect(getPlot(s, 15, 10).watered).toBe(true);
+    apply(s, 15, 10, 'plant', 'turnip');
+    expect(getPlot(s, 15, 10).watered).toBe(true);
+    expect(apply(s, 15, 10, 'water', 'can')).toBe(false);
+  });
+});

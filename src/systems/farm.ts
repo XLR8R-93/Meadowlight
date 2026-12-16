@@ -86,6 +86,8 @@ export function apply(s: GameState, tx: number, ty: number, action: FarmAction, 
     default:
       return false;
   }
+  // On a rainy day, freshly tilled or planted soil is watered by the rain too.
+  if (s.weather === 'rain' && p.tilled && !isRipe(p)) p.watered = true;
   s.plots[key] = p;
   return true;
 }
