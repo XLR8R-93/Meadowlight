@@ -17,11 +17,12 @@ export function goals(s: GameState): string[] {
   if (!s.pettedApolloToday) out.push('Say good morning to Apollo');
   if (ripe.length) out.push(`Harvest your ripe crops (${ripe.length})`);
   if (produce) out.push('Put your harvest in the shipping crate');
+  if (s.weather === 'rain' && planted.length) out.push('Rain is watering your crops today');
   if (thirsty.length) out.push(`Water your crops (${thirsty.length} thirsty)`);
   if (seeds > 0 && emptySoil.length === 0) out.push('Till some soil in the field');
   if (seeds > 0 && emptySoil.length > 0) out.push('Plant seeds in your tilled soil');
-  if (seeds === 0 && planted.length === 0) out.push('Buy seeds at the seed stand');
-  const farmGoals = out.filter((g) => !g.includes('Apollo')).length;
+  if (seeds === 0 && planted.length === 0) out.push('Buy seeds from Rosa at the village shop');
+  const farmGoals = out.filter((g) => !g.includes('Apollo') && !g.startsWith('Rain')).length;
   if (farmGoals === 0) out.push('All done! Go to bed whenever you like');
   return out.slice(0, 3);
 }

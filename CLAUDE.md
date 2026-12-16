@@ -11,11 +11,12 @@ A gift game Mark is building for his wife. Mark has no coding experience, so Cla
 - Player is a woman; marriage candidates are men. Cosy married life, no children yet, but keep saves/events open to add children later.
 - Apollo, a German Shepherd, is her pet and follows her.
 - Original game: never copy names, characters, art, music or maps from existing games.
-- Art: 16x16 pixel art. Current art is placeholder, drawn in `src/art/`.
+- Art: 32x32 Liberated Pixel Cup (LPC) style pixel art from free, openly licensed packs in `public/assets/`. Free assets only, never paid. Credit every asset in `CREDITS.md` (and `public/credits.txt`).
+- Mood: magical forests and villages, cosy on a cold rainy day. Warm lamp and window glows, fireflies, soft rain, gentle music.
 
 ## Code layout
 - `src/systems/` and `src/state/`: pure game logic with no Phaser imports. Unit-test it in `tests/`.
-- `src/scenes/FarmScene.ts`: world, movement, interaction. `src/scenes/UIScene.ts`: HUD, journal, toasts, dialogs.
+- `src/world/`: map data (outdoors, interiors). `src/scenes/WorldScene.ts`: any map, movement, doors, interaction, atmosphere. `src/scenes/UIScene.ts`: HUD, journal, toasts, dialogs.
 - Saves live in localStorage under `SAVE_KEY`; bump the version and migrate in `load()` when the shape changes.
 
 ## Checks

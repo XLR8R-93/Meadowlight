@@ -6,8 +6,11 @@ export interface Plot {
   crop?: { id: CropId; growth: number };
 }
 
+export type Weather = 'clear' | 'rain';
+export type MapId = 'outdoors' | 'home' | 'shop';
+
 export interface GameState {
-  version: 1;
+  version: 2;
   day: number;
   gold: number;
   /** Paid out the next morning, like a shipping bin. */
@@ -15,7 +18,8 @@ export interface GameState {
   seeds: Record<CropId, number>;
   produce: Record<CropId, number>;
   plots: Record<string, Plot>;
-  player: { x: number; y: number };
+  weather: Weather;
+  location: { map: MapId; x: number; y: number };
   pettedApolloToday: boolean;
   lastSavedAt: number;
   stats: { harvested: number; shipped: number; daysPlayed: number };
@@ -26,18 +30,22 @@ export const plotKey = (tx: number, ty: number) => `${tx},${ty}`;
 const zeroCrops = (): Record<CropId, number> =>
   Object.fromEntries(CROP_ORDER.map((c) => [c, 0])) as Record<CropId, number>;
 
+/** Where she wakes up: beside her bed. */
+export const HOME_SPAWN = { map: 'home' as MapId, x: 112, y: 196 };
+
 export function newGame(now = Date.now()): GameState {
   const seeds = zeroCrops();
   seeds.turnip = 6;
   return {
-    version: 1,
+    version: 2,
     day: 1,
     gold: 100,
     pendingIncome: 0,
     seeds,
     produce: zeroCrops(),
     plots: {},
-    player: { x: 8 * 16 + 8, y: 9 * 16 + 8 },
+    weather: 'clear',
+    location: { ...HOME_SPAWN },
     pettedApolloToday: false,
     lastSavedAt: now,
     stats: { harvested: 0, shipped: 0, daysPlayed: 0 },
@@ -55,13 +63,41 @@ export function save(state: GameState, store: Storage, key: string, now = Date.n
   store.setItem(key, JSON.stringify(state));
 }
 
+/** Version 1 (the first prototype) used a different map and a strawberry crop. */
+function migrateV1(data: Record<string, unknown>): Partial<GameState> {
+  const rename = (rec: unknown) => {
+    const r = { ...((rec as Record<string, number>) ?? {}) };
+    if ('strawberry' in r) {
+      r.pumpkin = (r.pumpkin ?? 0) + r.strawberry;
+      delete r.strawberry;
+    }
+    return r;
+  };
+  // Field positions changed with the new map, so old plots are cleared but seeds are refunded.
+  const seeds = rename(data.seeds);
+  for (const p of Object.values((data.plots as Record<string, Plot>) ?? {})) {
+    const id = (p.crop?.id as string) === 'strawberry' ? 'pumpkin' : p.crop?.id;
+    if (id) seeds[id] = (seeds[id] ?? 0) + 1;
+  }
+  return {
+    ...(data as Partial<GameState>),
+    version: 2,
+    seeds: seeds as Record<CropId, number>,
+    produce: rename(data.produce) as Record<CropId, number>,
+    plots: {},
+    weather: 'clear',
+    location: { ...HOME_SPAWN },
+  };
+}
+
 /** Returns null when there is no save or it cannot be read. Fills any missing fields from a new game. */
 export function load(store: Storage, key: string): GameState | null {
   const raw = store.getItem(key);
   if (!raw) return null;
   try {
-    const data = JSON.parse(raw) as Partial<GameState>;
-    if (data.version !== 1) return null;
+    let data = JSON.parse(raw) as Partial<GameState> & Record<string, unknown>;
+    if ((data.version as number) === 1) data = migrateV1(data) as typeof data;
+    if (data.version !== 2) return null;
     const base = newGame();
     return {
       ...base,
@@ -70,7 +106,7 @@ export function load(store: Storage, key: string): GameState | null {
       produce: { ...base.produce, ...data.produce },
       stats: { ...base.stats, ...data.stats },
       plots: data.plots ?? {},
-      player: data.player ?? base.player,
+      location: data.location ?? base.location,
     } as GameState;
   } catch {
     return null;

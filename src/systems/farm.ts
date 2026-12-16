@@ -1,5 +1,6 @@
 import { CROPS, CROP_ORDER, CropId } from '../data/crops';
-import { GameState, Plot, plotKey } from '../state/GameState';
+import { RAIN_CHANCE } from '../config';
+import { GameState, Plot, Weather, plotKey } from '../state/GameState';
 
 export type FarmAction = 'till' | 'plant' | 'water' | 'harvest' | 'none';
 
@@ -78,10 +79,11 @@ export interface MorningReport {
   income: number;
   grew: number;
   ripe: number;
+  weather: Weather;
 }
 
-/** Ends the day. Watered crops grow one step. Nothing ever withers. */
-export function sleep(s: GameState): MorningReport {
+/** Ends the day. Watered crops grow one step. Nothing ever withers. A rainy morning waters everything. */
+export function sleep(s: GameState, random: () => number = Math.random): MorningReport {
   let grew = 0;
   let ripe = 0;
   for (const p of Object.values(s.plots)) {
@@ -98,5 +100,9 @@ export function sleep(s: GameState): MorningReport {
   s.day += 1;
   s.stats.daysPlayed += 1;
   s.pettedApolloToday = false;
-  return { income, grew, ripe };
+  s.weather = random() < RAIN_CHANCE ? 'rain' : 'clear';
+  if (s.weather === 'rain') {
+    for (const p of Object.values(s.plots)) if (p.crop && !isRipe(p)) p.watered = true;
+  }
+  return { income, grew, ripe, weather: s.weather };
 }

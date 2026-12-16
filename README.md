@@ -24,9 +24,12 @@ To stop the game, close the command window. Progress is saved in the browser aut
 | Use (till, plant, water, harvest, pet Apollo) | E or Space on the tile in front of you | Click a nearby tile |
 | Work a whole row | | Hold the button and drag |
 | Pick seeds | 1, 2, 3 | Click the seed bar |
-| Ship crops | Use the wooden crate by the house | Click the crate |
-| Buy seeds | Use the seed stand left of the house | Click the stand |
-| End the day and save | Use the front door | Click the door |
+| Go inside or outside | Walk into a door | Click the door |
+| Ship crops | Use the wooden chest by the house | Click the chest |
+| Buy seeds | Talk to Rosa in the village shop (east along the road) | Click the counter |
+| End the day and save | Use your bed at home | Click the bed |
+| Music on or off | M | |
+| Credits | C | |
 
 Add `?welcome` to the address to see the "welcome back" letter at any time. To start over, clear the site's data in your browser settings.
 
@@ -36,4 +39,4 @@ Add `?welcome` to the address to see the "welcome back" letter at any time. To s
 - `npm test`: unit tests for the farming, journal and save logic
 - `npm run build`: type check and production build into `dist/`
 
-Built with [Phaser 4](https://phaser.io), TypeScript and Vite. All art is temporary placeholder pixel art drawn in code (`src/art/`), to be replaced with a 16x16 art pack.
+Built with [Phaser 4](https://phaser.io), TypeScript and Vite. Art and music are free, openly licensed works from the Liberated Pixel Cup community and OpenGameArt. See [CREDITS.md](CREDITS.md) for every author and licence. Game assets live in `public/assets/`.

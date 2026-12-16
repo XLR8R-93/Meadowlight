@@ -55,7 +55,7 @@ export class UIScene extends Phaser.Scene {
 
     // Date and gold
     c.add(panel(this, 12, 12, 240, 64));
-    c.add(text(this, 26, 20, dateLabel(s.day), 18, INK, true));
+    c.add(text(this, 26, 20, dateLabel(s.day) + (s.weather === 'rain' ? '  \u00b7  rain' : ''), 18, INK, true));
     const coin = this.add.circle(34, 58, 8, 0xf2c14e).setStrokeStyle(2, 0xc4902a);
     c.add(coin);
     c.add(text(this, 48, 48, `${s.gold}g` + (s.pendingIncome ? `   (+${s.pendingIncome}g tomorrow)` : ''), 16));
@@ -80,7 +80,7 @@ export class UIScene extends Phaser.Scene {
       g.fillStyle(id === selected ? 0xffe2a8 : 0xf3e4cc, 1).fillRoundedRect(x, y, slot, slot, 8);
       g.lineStyle(id === selected ? 3 : 1, id === selected ? 0xe08a3a : EDGE, 1).strokeRoundedRect(x, y, slot, slot, 8);
       c.add(g);
-      c.add(this.add.image(x + slot / 2, y + slot / 2 - 4, `seed-${id}`).setScale(2.5));
+      c.add(this.add.image(x + slot / 2, y + slot / 2 - 2, 'crops', `${id}-icon`).setScale(1.5));
       c.add(text(this, x + 5, y + 2, String(i + 1), 12, '#8a6a5a', true));
       c.add(text(this, x + slot - 6, y + slot - 18, `x${s.seeds[id]}`, 14, INK, true).setOrigin(1, 0));
       const hit = this.add.zone(x, y, slot, slot).setOrigin(0).setInteractive({ useHandCursor: true });

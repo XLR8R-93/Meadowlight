@@ -1,13 +1,103 @@
 import Phaser from 'phaser';
-import { makeTextures } from '../art/textures';
+import { CROPS, CROP_ORDER } from '../data/crops';
+
+const A = 'assets/';
+export const MUSIC = ['town_theme', 'early_rain', 'woodland_fantasy', 'warm_fireplace'] as const;
+export const AMBIENCE = ['forest_ambience', 'rain', 'fire'] as const;
 
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('boot');
   }
+
+  preload() {
+    const { width, height } = this.scale;
+    const bar = this.add.rectangle(width / 2 - 150, height / 2, 0, 10, 0xf2d8a0).setOrigin(0, 0.5);
+    this.add.rectangle(width / 2, height / 2, 304, 16).setStrokeStyle(2, 0xc99a6a);
+    this.add.text(width / 2, height / 2 - 34, 'Meadowlight', { fontFamily: 'Georgia, serif', fontSize: '28px', color: '#f6ead2' }).setOrigin(0.5);
+    this.load.on('progress', (v: number) => bar.setSize(300 * v, 10));
+
+    this.load.spritesheet('player', A + 'player_walk.png', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('player_idle', A + 'player_idle.png', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('rosa', A + 'rosa_idle.png', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('apollo', A + 'apollo.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.image('terrain', A + 'terrain.png');
+    this.load.image('soil', A + 'soil.png');
+    this.load.image('crops', A + 'crops.png');
+    this.load.image('house_home', A + 'house_home.png');
+    this.load.image('house_shop', A + 'house_shop.png');
+    for (const a of ['decor', 'village', 'interior']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
+    for (const m of [...MUSIC, ...AMBIENCE]) this.load.audio(m, A + `audio/${m}.mp3`);
+  }
+
   create() {
-    makeTextures(this);
-    this.scene.start('farm');
+    this.addFrames();
+    this.makeGlowTextures();
+    this.makeAnims();
+    this.scene.start('world');
     this.scene.launch('ui');
+  }
+
+  /** Name the 32px tiles we use from the big LPC sheets. */
+  private addFrames() {
+    const terrain = this.textures.get('terrain');
+    const block = (name: string, col: number, row: number) => {
+      for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) terrain.add(`${name}-${c}-${r}`, 0, (col + c) * 32, (row + r) * 32, 32, 32);
+    };
+    block('path', 15, 0);
+    block('water', 6, 9);
+    block('grass', 21, 0);
+    for (let c = 0; c < 3; c++) terrain.add(`flowers-${c}`, 0, (21 + c) * 32, 11 * 32, 32, 32);
+    const soil = this.textures.get('soil');
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) soil.add(`soil-${c}-${r}`, 0, c * 32, r * 32, 32, 32);
+    const crops = this.textures.get('crops');
+    const rows = [256, 0, 64, 128, 192]; // planted, three growing stages, ripe
+    for (const id of CROP_ORDER) {
+      const col = CROPS[id].sheetCol;
+      rows.forEach((y, st) => crops.add(`${id}-${st}`, 0, col * 32, y, 32, 64));
+      crops.add(`${id}-icon`, 0, col * 32, 352, 32, 32);
+    }
+  }
+
+  private makeGlowTextures() {
+    const radial = (key: string, size: number, stops: Array<[number, string]>) => {
+      const tex = this.textures.createCanvas(key, size, size)!;
+      const c = tex.getContext();
+      const g = c.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      for (const [o, col] of stops) g.addColorStop(o, col);
+      c.fillStyle = g;
+      c.fillRect(0, 0, size, size);
+      tex.refresh();
+    };
+    radial('glow', 128, [[0, 'rgba(255,214,140,1)'], [0.35, 'rgba(255,180,90,0.45)'], [1, 'rgba(255,160,60,0)']]);
+    radial('glow-blue', 64, [[0, 'rgba(170,230,255,1)'], [0.4, 'rgba(110,190,255,0.4)'], [1, 'rgba(90,160,255,0)']]);
+    radial('firefly', 16, [[0, 'rgba(255,255,200,1)'], [0.3, 'rgba(230,255,120,0.8)'], [1, 'rgba(180,255,80,0)']]);
+    const drop = this.textures.createCanvas('raindrop', 2, 10)!;
+    const dc = drop.getContext();
+    const g = dc.createLinearGradient(0, 0, 0, 10);
+    g.addColorStop(0, 'rgba(200,220,255,0)');
+    g.addColorStop(1, 'rgba(210,230,255,0.75)');
+    dc.fillStyle = g;
+    dc.fillRect(0, 0, 2, 10);
+    drop.refresh();
+    const sp = this.textures.createCanvas('sparkle', 5, 5)!;
+    const sc = sp.getContext();
+    sc.fillStyle = '#fffbe6';
+    sc.fillRect(2, 0, 1, 5);
+    sc.fillRect(0, 2, 5, 1);
+    sp.refresh();
+  }
+
+  private makeAnims() {
+    // LPC rows: up, left, down, right. Frame 0 of each row is standing still.
+    ['up', 'left', 'down', 'right'].forEach((dir, row) => {
+      this.anims.create({ key: `walk-${dir}`, frames: this.anims.generateFrameNumbers('player', { start: row * 9 + 1, end: row * 9 + 8 }), frameRate: 11, repeat: -1 });
+      this.anims.create({ key: `idle-${dir}`, frames: this.anims.generateFrameNumbers('player_idle', { start: row * 2, end: row * 2 + 1 }), frameRate: 1.5, repeat: -1 });
+    });
+    this.anims.create({ key: 'rosa-idle', frames: this.anims.generateFrameNumbers('rosa', { start: 4, end: 5 }), frameRate: 1.2, repeat: -1 });
+    // Apollo rows: right, up, down, left. Column 3 is lying down (rows 0 and 3) or sitting (row 2).
+    ['right', 'up', 'down', 'left'].forEach((dir, row) => {
+      this.anims.create({ key: `dog-${dir}`, frames: this.anims.generateFrameNumbers('apollo', { frames: [row * 4, row * 4 + 1, row * 4 + 2, row * 4 + 1] }), frameRate: 9, repeat: -1 });
+    });
   }
 }
