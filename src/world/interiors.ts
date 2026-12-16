@@ -26,7 +26,7 @@ export function buildHome(): MapDef {
     p('plant', 272, 112, { x: 260, y: 98, w: 24, h: 14 }),
     p('drawers', 272, 196, { x: 258, y: 172, w: 28, h: 24 }),
     p('lamp', 272, 158, undefined, { depth: 197, glows: [{ kind: 'lamp', x: 272, y: 146 }] }),
-    p('chair', 112, 180, { x: 100, y: 164, w: 24, h: 14 }),
+    p('chair', 178, 180, { x: 166, y: 164, w: 24, h: 14 }),
     p('round_table', 144, 180, { x: 130, y: 156, w: 28, h: 22 }),
     p('rug', 144, 256, undefined, { flat: true }),
   ];
