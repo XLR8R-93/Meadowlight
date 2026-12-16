@@ -37,14 +37,14 @@
       "package.json"
     ],
     "win": {
-      "icon": "build/icon.png",
-      "artifactName": "Meadowlight-${version}-${arch}-${target}.${ext}"
+      "icon": "build/icon.png"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Meadowlight"
+      "shortcutName": "Meadowlight",
+      "artifactName": "Meadowlight-${version}-Setup.${ext}"
     },
     "portable": {
       "artifactName": "Meadowlight-${version}-portable.exe"
