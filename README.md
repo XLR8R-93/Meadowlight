@@ -20,18 +20,21 @@ To stop the game, close the command window. Progress is saved in the browser aut
 
 | Action | Keyboard | Mouse |
 | --- | --- | --- |
-| Walk | Arrow keys or WASD | Click where you want to go |
-| Use (till, plant, water, harvest, pet Apollo) | E or Space on the tile in front of you | Click a nearby tile |
-| Work a whole row | | Hold the button and drag |
-| Pick seeds | 1, 2, 3 | Click the seed bar |
-| Go inside or outside | Walk into a door | Click the door |
+| Walk | WASD or arrow keys | |
+| Use what is in front of her | E or Space | Click it (when close enough) |
+| Pick a tool | 1 hoe, 2 watering can, 3 to 5 seeds; Q or Tab to cycle | Click the tool bar, or the mouse wheel |
+| Till, plant, water | Hoe, then seeds, then watering can | Hold and drag to work a whole row |
+| Harvest | Use a ripe crop with anything in hand | Click it |
+| Go inside or outside | Walk into a door | |
 | Ship crops | Use the wooden chest by the house | Click the chest |
-| Buy seeds | Talk to Rosa in the village shop (east along the road) | Click the counter |
-| End the day and save | Use your bed at home | Click the bed |
+| Buy seeds | Talk to Rosa in the village shop | Click the counter |
+| End the day | Use your bed at home | Click the bed |
+| Menu (save, load, title screen) | Esc | Menu button, top left |
 | Music on or off | M | |
-| Credits | C | |
 
-Add `?welcome` to the address to see the "welcome back" letter at any time. To start over, clear the site's data in your browser settings.
+The game starts on a title screen with **Continue**, **New game** and **Load game**. There are three save slots. The farm also saves itself as you play and every night.
+
+Add `?welcome` to the address to see the "welcome back" letter when loading a save.
 
 ## For developers
 

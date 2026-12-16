@@ -1,11 +1,12 @@
 import Phaser from 'phaser';
 import { Audio } from '../audio';
-import { PLAYER_SPEED, REACH_TILES, SAVE_KEY, TILE, WELCOME_BACK_MINUTES, ZOOM } from '../config';
-import { CROPS, CROP_ORDER, CropId, cropStage } from '../data/crops';
+import { PLAYER_SPEED, REACH_TILES, TILE, WELCOME_BACK_MINUTES, ZOOM } from '../config';
+import { CROPS, CROP_ORDER, cropStage } from '../data/crops';
 import { DialogSpec, EV, Prompt } from '../events';
 import { GameState, HOME_SPAWN, MapId, Storage, browserStorage, load, newGame, plotKey, save } from '../state/GameState';
+import { listSlots, slotKey, slotSummary } from '../state/slots';
 import { dateLabel } from '../systems/calendar';
-import { FarmAction, MorningReport, actionFor, apply, buySeeds, getPlot, isRipe, shipAll, sleep } from '../systems/farm';
+import { FarmAction, Held, MorningReport, TOOLS, actionFor, apply, buySeeds, getPlot, isRipe, shipAll, sleep, whyNot } from '../systems/farm';
 import { goals } from '../systems/journal';
 import { lpcPiece } from '../world/autotile';
 import { APOLLO_HOME, ROSA } from '../world/interiors';
@@ -34,7 +35,18 @@ const ROSA_LINES = [
   '"Rainy days are for tea and planning, I always say."',
 ];
 
-interface WorldData { map?: MapId; x?: number; y?: number; face?: Face; morning?: MorningReport }
+export interface WorldData {
+  map?: MapId; x?: number; y?: number; face?: Face; morning?: MorningReport;
+  /** Behind the title screen: no player control, the camera drifts slowly. */
+  title?: boolean;
+  /** Just started or loaded from the title screen or the menu. */
+  start?: 'new' | 'load';
+}
+/** The view behind the title screen: the village square. */
+export const TITLE_BACKDROP: WorldData = { title: true, map: 'outdoors', x: 1240, y: 520 };
+
+/** Everything she can hold, in tool bar order (keys 1 to 5). */
+export const HELD_ORDER: Held[] = [...TOOLS, ...CROP_ORDER];
 const inRect = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 let domHooked = false;
@@ -53,8 +65,8 @@ export class WorldScene extends Phaser.Scene {
   private mouseMovedAt = -1e9;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private facing: Face = 'down';
-  private walkTarget?: Phaser.Math.Vector2;
-  private stuckFrames = 0;
+  private titleMode = false;
+  private busyUntil = 0;
   private dragAction?: FarmAction;
   private lastDragTile = '';
   private leaving = false;
@@ -69,8 +81,12 @@ export class WorldScene extends Phaser.Scene {
     super('world');
   }
 
-  private get seed(): CropId {
-    return (this.registry.get('seed') as CropId) ?? 'turnip';
+  private get held(): Held {
+    return (this.registry.get('held') as Held) ?? 'hoe';
+  }
+
+  private heldName(h = this.held) {
+    return h === 'hoe' ? 'hoe' : h === 'can' ? 'watering can' : `${CROPS[h].name.toLowerCase()} seeds`;
   }
 
   create(data: WorldData) {
@@ -81,17 +97,17 @@ export class WorldScene extends Phaser.Scene {
     this.tall = [];
     this.trueX = this.trueY = 0;
     this.leaving = false;
-    let firstBoot = false, awayMinutes = 0, loadedSave = true;
-    if (!this.registry.get('state')) {
-      const loaded = load(this.store, SAVE_KEY);
-      loadedSave = !!loaded;
-      awayMinutes = loaded ? (Date.now() - loaded.lastSavedAt) / 60000 : 0;
-      this.registry.set('state', loaded ?? newGame());
-      this.registry.set('seed', 'turnip');
-      this.registry.set('modal', false);
-      this.registry.set('modalClosedAt', 0);
-      firstBoot = true;
+    this.titleMode = !!data.title;
+    this.busyUntil = 0;
+    if (this.titleMode) {
+      const backdrop = newGame();
+      backdrop.weather = 'clear';
+      this.registry.set('state', backdrop);
+      this.registry.set('slot', 0);
     }
+    if (this.registry.get('held') === undefined) this.registry.set('held', 'hoe');
+    this.registry.set('modal', false);
+    if (this.registry.get('modalClosedAt') === undefined) this.registry.set('modalClosedAt', 0);
     this.state = this.registry.get('state');
     const loc = data.map ? { map: data.map, x: data.x!, y: data.y! } : this.state.location;
     this.state.location = { ...loc };
@@ -132,11 +148,17 @@ export class WorldScene extends Phaser.Scene {
     void persist;
 
     this.cameras.main.fadeIn(350, 16, 12, 20);
+    if (this.titleMode) {
+      this.player.setVisible(false);
+      this.highlight.setVisible(false);
+      this.input.setDefaultCursor('default');
+    }
+    const awayMinutes = (Date.now() - this.state.lastSavedAt) / 60000;
     const forceWelcome = new URLSearchParams(window.location.search).has('welcome');
     this.time.delayedCall(200, () => {
       if (data.morning) this.morningLetter(data.morning);
-      else if (firstBoot && !loadedSave) this.introLetter();
-      else if (firstBoot && (forceWelcome || awayMinutes >= WELCOME_BACK_MINUTES)) this.welcomeBack();
+      else if (data.start === 'new') this.introLetter();
+      else if (data.start === 'load' && (forceWelcome || awayMinutes >= WELCOME_BACK_MINUTES)) this.welcomeBack();
     });
     this.updateAudio(true);
     this.changed();
@@ -240,17 +262,23 @@ export class WorldScene extends Phaser.Scene {
       const [c, r] = lpcPiece(same, (tx * 7 + ty * 3) % 5);
       const frame = `soil-${c}-${r}`;
       if (!soil) {
-        soil = this.add.image(tx * TILE, ty * TILE, 'soil', frame).setOrigin(0).setDepth(1);
+        soil = this.add.image(tx * TILE, ty * TILE, p.watered ? 'soil_wet' : 'soil', frame).setOrigin(0).setDepth(1);
         this.soil.set(key, soil);
-      } else soil.setFrame(frame);
-      if (p.watered) soil.setTint(0x9c8478);
-      else soil.clearTint();
+      } else soil.setTexture(p.watered ? 'soil_wet' : 'soil', frame);
     }
     const existing = this.crops.get(key);
     if (p.crop) {
-      const frame = `${p.crop.id}-${cropStage(p.crop.growth, CROPS[p.crop.id])}`;
-      if (existing) existing.setFrame(frame);
-      else this.crops.set(key, this.add.image(tx * TILE, ty * TILE + TILE, 'crops', frame).setOrigin(0, 1).setDepth(ty * TILE + TILE - 2));
+      const stage = cropStage(p.crop.growth, CROPS[p.crop.id]);
+      const frame = `${p.crop.id}-${stage}`;
+      let img = existing;
+      if (img) img.setFrame(frame);
+      else {
+        img = this.add.image(tx * TILE, ty * TILE + TILE, 'crops', frame).setOrigin(0, 1).setDepth(ty * TILE + TILE - 2);
+        this.crops.set(key, img);
+      }
+      // Freshly sown seeds sit on a little mound of earth: darken it too when watered.
+      if (stage === 0 && p.watered) img.setTint(0x8a7068);
+      else img.clearTint();
     } else if (existing) {
       existing.destroy();
       this.crops.delete(key);
@@ -314,17 +342,25 @@ export class WorldScene extends Phaser.Scene {
     this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT') as Record<string, Phaser.Input.Keyboard.Key>;
     kb.on('keydown-E', () => this.interact());
     kb.on('keydown-SPACE', () => this.interact());
-    kb.on('keydown-ONE', () => this.selectSeed(CROP_ORDER[0]));
-    kb.on('keydown-TWO', () => this.selectSeed(CROP_ORDER[1]));
-    kb.on('keydown-THREE', () => this.selectSeed(CROP_ORDER[2]));
+    if (this.titleMode) return;
+    ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'].forEach((k, i) => kb.on(`keydown-${k}`, () => HELD_ORDER[i] && this.selectHeld(HELD_ORDER[i])));
+    kb.on('keydown-Q', () => this.cycleHeld(-1));
+    kb.on('keydown-TAB', (e: KeyboardEvent) => { e.preventDefault(); this.cycleHeld(1); });
+    kb.on('keydown-ESC', () => this.canAct() && this.openMenu());
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => this.cycleHeld(dy > 0 ? 1 : -1));
     kb.on('keydown-C', () => !this.registry.get('modal') && this.credits());
     kb.on('keydown-M', () => this.toast(Audio.get(this.game).toggleMute() ? 'Sound off. Press M to turn it back on.' : 'Sound on.'));
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointerDown(p));
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.onPointerMove(p));
     this.input.on('pointerup', () => (this.dragAction = undefined));
-    const onSeed = (id: CropId) => this.selectSeed(id);
-    this.game.events.on(EV.selectSeed, onSeed);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(EV.selectSeed, onSeed));
+    const onHeld = (h: Held) => this.selectHeld(h);
+    const onMenu = () => this.openMenu();
+    this.game.events.on(EV.selectSeed, onHeld);
+    this.game.events.on(EV.menu, onMenu);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off(EV.selectSeed, onHeld);
+      this.game.events.off(EV.menu, onMenu);
+    });
   }
 
   // ---------- loop ----------
@@ -333,31 +369,20 @@ export class WorldScene extends Phaser.Scene {
     const modal = this.registry.get('modal') as boolean;
     const k = this.keys;
     let vx = 0, vy = 0;
-    if (!modal && !this.leaving) {
+    const busy = this.game.loop.time < this.busyUntil;
+    if (this.titleMode) return this.driftCamera();
+    if (!modal && !this.leaving && !busy) {
       if (k.A.isDown || k.LEFT.isDown) vx -= 1;
       if (k.D.isDown || k.RIGHT.isDown) vx += 1;
       if (k.W.isDown || k.UP.isDown) vy -= 1;
       if (k.S.isDown || k.DOWN.isDown) vy += 1;
-      if (vx || vy) {
-      this.walkTarget = undefined;
-      this.mouseMovedAt = -1e9;
-    }
-      else if (this.walkTarget) {
-        const f = this.feet();
-        const dx = this.walkTarget.x - f.x, dy = this.walkTarget.y - f.y;
-        const dist = Math.hypot(dx, dy);
-        const body = this.player.body as Phaser.Physics.Arcade.Body;
-        this.stuckFrames = body.blocked.none ? 0 : this.stuckFrames + 1;
-        if (dist < 3 || this.stuckFrames > 12) this.walkTarget = undefined;
-        else {
-          vx = dx / dist;
-          vy = dy / dist;
-        }
-      }
+      if (vx || vy) this.mouseMovedAt = -1e9;
     }
     const len = Math.hypot(vx, vy) || 1;
     this.player.setVelocity((vx / len) * PLAYER_SPEED, (vy / len) * PLAYER_SPEED);
-    if (vx || vy) {
+    if (busy) {
+      // the tool animation is playing
+    } else if (vx || vy) {
       this.facing = Math.abs(vx) > Math.abs(vy) ? (vx < 0 ? 'left' : 'right') : vy < 0 ? 'up' : 'down';
       this.player.play(`walk-${this.facing}`, true);
     } else this.player.play(`idle-${this.facing}`, true);
@@ -428,15 +453,14 @@ export class WorldScene extends Phaser.Scene {
     if (!tile) return undefined;
     const rect = { x: tile.tx * TILE, y: tile.ty * TILE, w: TILE, h: TILE };
     const plot = getPlot(this.state, tile.tx, tile.ty);
-    const seedName = CROPS[this.seed].name.toLowerCase();
-    switch (actionFor(this.state, tile.tx, tile.ty, this.seed)) {
-      case 'till': return { rect, label: 'Till the soil', ready: true, near, colour: CREAM };
-      case 'plant': return { rect, label: `Plant ${seedName} seeds`, ready: true, near, colour: CREAM };
-      case 'water': return { rect, label: `Water the ${CROPS[plot.crop!.id].name.toLowerCase()}`, ready: true, near, colour: WATER };
+    const held = this.held;
+    switch (actionFor(this.state, tile.tx, tile.ty, held)) {
+      case 'till': return { rect, label: 'Till the soil with your hoe', ready: true, near, colour: CREAM };
+      case 'plant': return { rect, label: `Plant ${this.heldName()}`, ready: true, near, colour: CREAM };
+      case 'water': return { rect, label: 'Water with your watering can', ready: true, near, colour: WATER };
       case 'harvest': return { rect, label: `Harvest the ${CROPS[plot.crop!.id].name.toLowerCase()}`, ready: true, near, colour: GOLD };
       default:
-        if (plot.tilled && !plot.crop) return { rect, label: `Out of ${seedName} seeds`, ready: false, near, colour: DIM };
-        return { rect, label: this.state.weather === 'rain' ? 'The rain watered this today' : 'Watered for today', ready: false, near, colour: WATER };
+        return { rect, label: whyNot(this.state, tile.tx, tile.ty, held, (id) => CROPS[id].name.toLowerCase()), ready: false, near, colour: DIM };
     }
   }
 
@@ -445,7 +469,7 @@ export class WorldScene extends Phaser.Scene {
     g.clear();
     const modal = !!this.registry.get('modal');
     const { t, byMouse } = modal || this.leaving ? { t: undefined, byMouse: false } : this.currentTarget();
-    this.input.setDefaultCursor(t && byMouse ? 'pointer' : 'default');
+    this.input.setDefaultCursor(t && byMouse && t.near && t.ready ? 'pointer' : 'default');
     let prompt: Prompt | null = null;
     if (t) {
       const r = t.rect, len = Math.min(8, r.w / 3, r.h / 3);
@@ -464,7 +488,7 @@ export class WorldScene extends Phaser.Scene {
       corners(1, t.colour, alpha);
       prompt = t.near
         ? { key: t.ready ? (byMouse ? 'Click' : 'E') : '', label: t.label, ready: t.ready }
-        : { key: '', label: `Walk closer to ${t.label[0].toLowerCase()}${t.label.slice(1)}`, ready: false };
+        : { key: '', label: 'Walk closer to use this', ready: false };
     }
     const sig = prompt ? `${prompt.key}|${prompt.label}` : '';
     if (sig !== this.lastPrompt) {
@@ -487,7 +511,7 @@ export class WorldScene extends Phaser.Scene {
     this.cameras.main.fadeOut(300, 16, 12, 20);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       this.state.location = { map, x, y };
-      save(this.state, this.store, SAVE_KEY);
+      this.saveNow();
       this.scene.restart({ map, x, y, face, morning } satisfies WorldData);
     });
   }
@@ -506,7 +530,7 @@ export class WorldScene extends Phaser.Scene {
     const hs = this.hotspotAt(fr.x, fr.y) ?? this.hotspotAt(this.front(12).x, this.front(12).y);
     if (hs) return this.useHotspot(hs);
     const t = this.fieldTileAt(fr.x, fr.y);
-    if (t) this.farmAt(t.tx, t.ty, actionFor(this.state, t.tx, t.ty, this.seed));
+    if (t) this.farmAt(t.tx, t.ty, actionFor(this.state, t.tx, t.ty, this.held));
   }
 
   private useHotspot(h: Hotspot) {
@@ -522,18 +546,35 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  private farmAt(tx: number, ty: number, action: FarmAction) {
+  private farmAt(tx: number, ty: number, action: FarmAction, fromDrag = false) {
     if (action === 'none') {
-      const p = getPlot(this.state, tx, ty);
-      if (p.tilled && !p.crop) this.toast(`Out of ${CROPS[this.seed].name.toLowerCase()} seeds. Rosa sells more at the village shop.`);
-      else if (p.watered) this.toast(this.state.weather === 'rain' ? 'The rain has already watered this one.' : 'Already watered today. It will grow overnight.');
+      if (!fromDrag) this.toast(whyNot(this.state, tx, ty, this.held, (id) => CROPS[id].name.toLowerCase()));
       return;
     }
-    if (!apply(this.state, tx, ty, action, this.seed)) return;
+    if (!apply(this.state, tx, ty, action, this.held)) return;
+    this.faceTile(tx, ty);
+    this.useToolAnim(action);
     this.renderAround(tx, ty);
     this.fx(action, tx * TILE + 16, ty * TILE + 16);
     if (action === 'harvest') this.toast(`Harvested! Your basket: ${this.basketText()}.`);
     this.changed();
+  }
+
+  /** Turn to face the tile she is working on (matters for mouse clicks). */
+  private faceTile(tx: number, ty: number) {
+    const f = this.feet();
+    const dx = tx * TILE + 16 - f.x, dy = ty * TILE + 16 - (f.y - 6);
+    if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+    this.facing = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+  }
+
+  /** The hoe swing or the watering can pour. She stands still while it plays. */
+  private useToolAnim(action: FarmAction) {
+    const anim = action === 'till' ? 'hoe' : action === 'water' ? 'can' : undefined;
+    if (!anim) return;
+    this.player.setVelocity(0, 0);
+    this.player.play(`${anim}-${this.facing}`, true);
+    this.busyUntil = this.game.loop.time + (anim === 'hoe' ? 520 : 620);
   }
 
   private fx(action: FarmAction, x: number, y: number) {
@@ -583,7 +624,7 @@ export class WorldScene extends Phaser.Scene {
         onPick: () => {
           if (buySeeds(this.state, id, 5)) {
             this.toast(`Bought 5 ${c.name.toLowerCase()} seeds.`);
-            this.selectSeed(id);
+            this.selectHeld(id);
           } else this.toast(`You need ${cost}g for those. Ship some crops and come back any time.`);
           this.changed();
           this.time.delayedCall(250, () => this.openShop(false));
@@ -643,19 +684,79 @@ export class WorldScene extends Phaser.Scene {
     this.dialog({
       title: 'How to play',
       body: [
-        'Walk: arrow keys or WASD, or click where you want to go.',
-        'Use: E or Space, or click. The box at the bottom says what will happen.',
-        'Your field is inside the wooden fence, just east of your house.',
-        'In the field, use a tile to till it, then again to plant, then again to water.',
-        'A blue drop over a crop means it is thirsty. Water it once a day.',
+        'Walk: WASD or the arrow keys.',
+        'Use: E or Space on what is in front of you, or click it with the mouse.',
+        'The box above the tool bar always says what will happen.',
+        'Tools: 1 hoe, 2 watering can, 3 to 5 seeds. Q or the mouse wheel switches.',
+        'Farming: till soil with the hoe, plant seeds, then water with the can.',
+        'Wet soil looks dark. A blue drop means a crop still needs water today.',
         'Hold the mouse and drag across the field to work a whole row.',
-        'Seeds: press 1, 2 or 3, or click the seed bar. Rosa sells more in the village.',
-        'Doors: just walk in. Your bed ends the day and saves.',
-        'Music: press M to turn sound on or off. Credits: press C.',
+        'Rosa sells seeds in the village. Your bed ends the day.',
+        'Esc opens the menu to save, load or go back to the title screen.',
+        'Music: press M to turn sound on or off.',
         '',
         'Your journal (top right) always has a few ideas for what to do next.',
       ].join('\n'),
       options: [{ label: "Let's go", key: 'E' }],
+    });
+  }
+
+  // ---------- menu, saving and loading ----------
+
+  private openMenu() {
+    if (this.titleMode || this.leaving) return;
+    const slot = this.registry.get('slot') as number;
+    const muted = Audio.get(this.game).muted;
+    this.dialog({
+      title: 'Menu',
+      body: `Save slot ${slot}: ${dateLabel(this.state.day)}, ${this.state.gold}g.\nYour farm also saves itself as you play and every night when you sleep.`,
+      options: [
+        { label: 'Save game', key: '1', onPick: () => { this.persist(); this.toast(`Saved to slot ${slot}.`); } },
+        { label: 'Load game', key: '2', onPick: () => this.time.delayedCall(200, () => this.loadMenu()) },
+        { label: muted ? 'Turn sound on' : 'Turn sound off', key: '3', onPick: () => Audio.get(this.game).toggleMute() },
+        { label: 'How to play', key: '4', onPick: () => this.time.delayedCall(200, () => this.howToPlay()) },
+        { label: 'Credits', key: '5', onPick: () => this.time.delayedCall(200, () => this.credits()) },
+        { label: 'Save and go to the title screen', key: '6', onPick: () => this.toTitle() },
+        { label: 'Back to the game', key: 'ESC' },
+      ],
+    });
+  }
+
+  private loadMenu() {
+    const slots = listSlots(this.store);
+    const current = this.registry.get('slot') as number;
+    this.persist();
+    this.dialog({
+      title: 'Load game',
+      body: slots.map((s) => `Slot ${s.slot}: ${s.state ? slotSummary(s.state) : 'empty'}${s.slot === current ? '  (playing now)' : ''}`).join('\n'),
+      options: [
+        ...slots.filter((s) => s.state).map((s) => ({ label: `Load slot ${s.slot}`, key: String(s.slot), onPick: () => this.loadSlot(s.slot) })),
+        { label: 'Back', key: 'ESC' },
+      ],
+    });
+  }
+
+  private loadSlot(slot: number) {
+    const st = load(this.store, slotKey(slot));
+    if (!st) return this.toast('That save could not be read.');
+    this.leaving = true;
+    this.cameras.main.fadeOut(300, 16, 12, 20);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.registry.set('state', st);
+      this.registry.set('slot', slot);
+      this.scene.restart({ ...st.location, start: 'load' } satisfies WorldData);
+    });
+  }
+
+  private toTitle() {
+    this.persist();
+    this.leaving = true;
+    this.cameras.main.fadeOut(400, 16, 12, 20);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.game.events.emit(EV.prompt, null);
+      this.scene.stop('ui');
+      this.scene.launch('title');
+      this.scene.restart(TITLE_BACKDROP);
     });
   }
 
@@ -701,7 +802,7 @@ export class WorldScene extends Phaser.Scene {
       if (this.apollo && Phaser.Math.Distance.Between(wx, wy, this.apollo.x, this.apollo.y - 8) < 18) return this.petApollo();
       const t = this.fieldTileAt(wx, wy);
       if (t) {
-        const action = actionFor(this.state, t.tx, t.ty, this.seed);
+        const action = actionFor(this.state, t.tx, t.ty, this.held);
         this.farmAt(t.tx, t.ty, action);
         this.dragAction = action === 'none' ? undefined : action;
         this.lastDragTile = plotKey(t.tx, t.ty);
@@ -710,8 +811,6 @@ export class WorldScene extends Phaser.Scene {
       const hs = this.hotspotAt(wx, wy);
       if (hs) return this.useHotspot(hs);
     }
-    this.walkTarget = new Phaser.Math.Vector2(wx, wy);
-    this.stuckFrames = 0;
   }
 
   private onPointerMove(p: Phaser.Input.Pointer) {
@@ -722,7 +821,7 @@ export class WorldScene extends Phaser.Scene {
     const key = plotKey(t.tx, t.ty);
     if (key === this.lastDragTile || !this.inReach(p.worldX, p.worldY)) return;
     this.lastDragTile = key;
-    if (actionFor(this.state, t.tx, t.ty, this.seed) === this.dragAction) this.farmAt(t.tx, t.ty, this.dragAction);
+    if (actionFor(this.state, t.tx, t.ty, this.held) === this.dragAction) this.farmAt(t.tx, t.ty, this.dragAction, true);
   }
 
   private overUi(p: Phaser.Input.Pointer) {
@@ -732,9 +831,24 @@ export class WorldScene extends Phaser.Scene {
 
   // ---------- plumbing ----------
 
-  private selectSeed(id: CropId) {
-    this.registry.set('seed', id);
-    this.changed();
+  private selectHeld(h: Held) {
+    if (this.titleMode) return;
+    this.registry.set('held', h);
+    this.lastPrompt = '(changed)';
+    this.game.events.emit(EV.changed);
+  }
+
+  private cycleHeld(dir: number) {
+    if (this.titleMode || this.registry.get('modal')) return;
+    const i = HELD_ORDER.indexOf(this.held);
+    this.selectHeld(HELD_ORDER[(i + dir + HELD_ORDER.length) % HELD_ORDER.length]);
+  }
+
+  /** A slow drift across the village behind the title screen. */
+  private driftCamera() {
+    const cam = this.cameras.main;
+    const t = this.game.loop.time / 1000;
+    cam.centerOn(Math.round(this.camX + Math.sin(t / 9) * 160), Math.round(this.camY + Math.sin(t / 13) * 40));
   }
 
   private toast(msg: string) {
@@ -745,11 +859,18 @@ export class WorldScene extends Phaser.Scene {
     this.game.events.emit(EV.dialog, spec);
   }
 
+  /** Saves into the current slot. Nothing is saved behind the title screen. */
   persist() {
-    if (!this.player || this.leaving) return;
+    if (!this.player || this.leaving || this.titleMode) return;
     const f = this.feet();
     this.state.location = { map: this.map.id, x: Math.round(f.x), y: Math.round(f.y) };
-    save(this.state, this.store, SAVE_KEY);
+    this.saveNow();
+  }
+
+  private saveNow() {
+    const slot = this.registry.get('slot') as number;
+    if (!slot || this.titleMode) return;
+    save(this.state, this.store, slotKey(slot));
   }
 
   private changed() {

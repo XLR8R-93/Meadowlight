@@ -13,18 +13,22 @@ const wet = () => 0;
 describe('farming loop', () => {
   it('goes till, plant, water, grow, harvest, ship, get paid', () => {
     const s = newGame();
-    expect(actionFor(s, 15, 10, 'turnip')).toBe('till');
-    apply(s, 15, 10, 'till', 'turnip');
+    expect(actionFor(s, 15, 10, 'turnip')).toBe('none'); // seeds need tilled soil
+    expect(actionFor(s, 15, 10, 'can')).toBe('none');
+    expect(actionFor(s, 15, 10, 'hoe')).toBe('till');
+    apply(s, 15, 10, 'till', 'hoe');
+    expect(actionFor(s, 15, 10, 'hoe')).toBe('none');
     expect(actionFor(s, 15, 10, 'turnip')).toBe('plant');
     apply(s, 15, 10, 'plant', 'turnip');
     expect(s.seeds.turnip).toBe(5);
     for (let d = 0; d < 3; d++) {
-      expect(actionFor(s, 15, 10, 'turnip')).toBe('water');
-      apply(s, 15, 10, 'water', 'turnip');
+      expect(actionFor(s, 15, 10, 'can')).toBe('water');
+      apply(s, 15, 10, 'water', 'can');
+      expect(actionFor(s, 15, 10, 'can')).toBe('none');
       sleep(s, dry);
     }
-    expect(actionFor(s, 15, 10, 'turnip')).toBe('harvest');
-    apply(s, 15, 10, 'harvest', 'turnip');
+    expect(actionFor(s, 15, 10, 'can')).toBe('harvest'); // picked by hand with anything held
+    apply(s, 15, 10, 'harvest', 'can');
     expect(s.produce.turnip).toBe(1);
     expect(shipAll(s)).toBe(30);
     const gold = s.gold;
@@ -36,7 +40,7 @@ describe('farming loop', () => {
 
   it('never kills unwatered crops, they just wait', () => {
     const s = newGame();
-    apply(s, 1, 1, 'till', 'turnip');
+    apply(s, 1, 1, 'till', 'hoe');
     apply(s, 1, 1, 'plant', 'turnip');
     for (let d = 0; d < 20; d++) sleep(s, dry);
     expect(getPlot(s, 1, 1).crop).toEqual({ id: 'turnip', growth: 0 });
@@ -45,7 +49,7 @@ describe('farming loop', () => {
   it('cannot plant without seeds and cannot overspend', () => {
     const s = newGame();
     s.seeds.turnip = 0;
-    apply(s, 1, 1, 'till', 'turnip');
+    apply(s, 1, 1, 'till', 'hoe');
     expect(actionFor(s, 1, 1, 'turnip')).toBe('none');
     s.gold = 20;
     expect(buySeeds(s, 'pumpkin', 1)).toBe(false);
@@ -57,7 +61,7 @@ describe('farming loop', () => {
 describe('weather', () => {
   it('a rainy morning waters every growing crop', () => {
     const s = newGame();
-    apply(s, 1, 1, 'till', 'turnip');
+    apply(s, 1, 1, 'till', 'hoe');
     apply(s, 1, 1, 'plant', 'turnip');
     const r = sleep(s, wet);
     expect(r.weather).toBe('rain');
@@ -104,12 +108,37 @@ describe('saving', () => {
     const store = memStore();
     const s = newGame();
     s.gold = 777;
-    apply(s, 2, 2, 'till', 'turnip');
+    apply(s, 2, 2, 'till', 'hoe');
     save(s, store, 'k');
     const back = load(store, 'k')!;
     expect(back.gold).toBe(777);
     expect(back.plots['2,2'].tilled).toBe(true);
     store.setItem('k', '{not json');
     expect(load(store, 'k')).toBeNull();
+  });
+});
+
+import { latestSlot, listSlots, migrateLegacySave, slotKey, firstEmptySlot } from '../src/state/slots';
+
+describe('save slots', () => {
+  it('lists three slots, finds the latest and the first empty one', () => {
+    const store = memStore();
+    expect(latestSlot(store)).toBe(null);
+    const a = newGame(); a.day = 3;
+    const b = newGame(); b.day = 9;
+    save(a, store, slotKey(1), 1000);
+    save(b, store, slotKey(3), 5000);
+    expect(listSlots(store).map((x) => x.state?.day ?? null)).toEqual([3, null, 9]);
+    expect(latestSlot(store)).toBe(3);
+    expect(firstEmptySlot(store)).toBe(2);
+  });
+
+  it('moves an old single save into slot 1', () => {
+    const store = memStore();
+    const s = newGame(); s.gold = 777;
+    save(s, store, 'old-key');
+    migrateLegacySave(store, 'old-key');
+    expect(load(store, slotKey(1))?.gold).toBe(777);
+    expect(store.getItem('old-key')).toBe(null);
   });
 });

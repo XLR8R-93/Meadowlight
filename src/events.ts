@@ -1,4 +1,4 @@
-import { CropId } from './data/crops';
+import type { Held } from './systems/farm';
 
 export interface DialogOption {
   label: string;
@@ -20,6 +20,7 @@ export const EV = {
   dialog: 'dialog',
   selectSeed: 'select-seed',
   prompt: 'prompt',
+  menu: 'open-menu',
 } as const;
 
 /** The hint above the seed bar for whatever she is about to use. */
@@ -29,4 +30,4 @@ export interface Prompt {
   ready: boolean;
 }
 
-export type SelectSeed = (id: CropId) => void;
+export type SelectHeld = (h: Held) => void;

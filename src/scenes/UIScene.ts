@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from '../config';
-import { CROPS, CROP_ORDER, CropId } from '../data/crops';
+import { CROPS, CROP_ORDER } from '../data/crops';
+import { Held, isSeed } from '../systems/farm';
+import { HELD_ORDER } from './WorldScene';
 import { DialogSpec, EV, Prompt } from '../events';
 import { GameState } from '../state/GameState';
 import { dateLabel } from '../systems/calendar';
@@ -34,10 +36,20 @@ export class UIScene extends Phaser.Scene {
   }
 
   create() {
-    this.game.events.on(EV.changed, () => this.drawHud());
-    this.game.events.on(EV.toast, (m: string) => this.toast(m));
-    this.game.events.on(EV.prompt, (p: Prompt | null) => this.showPrompt(p));
-    this.game.events.on(EV.dialog, (d: DialogSpec) => this.openDialog(d));
+    this.hud = this.toastText = this.dialogBox = this.promptBox = undefined;
+    this.queue = [];
+    this.dialogKeys = [];
+    this.registry.set('modal', false);
+    const handlers: Array<[string, (...a: never[]) => void]> = [
+      [EV.changed, () => this.drawHud()],
+      [EV.toast, (m: string) => this.toast(m)],
+      [EV.prompt, (p: Prompt | null) => this.showPrompt(p)],
+      [EV.dialog, (d: DialogSpec) => this.openDialog(d)],
+    ];
+    for (const [ev, fn] of handlers) this.game.events.on(ev, fn);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      for (const [ev, fn] of handlers) this.game.events.off(ev, fn);
+    });
     this.input.keyboard!.on('keydown', (e: KeyboardEvent) => this.onKey(e));
     this.drawHud();
   }
@@ -70,26 +82,37 @@ export class UIScene extends Phaser.Scene {
     c.add(text(this, jx + 14, 20, 'Journal', 18, INK, true));
     ideas.forEach((g, i) => c.add(text(this, jx + 14, 48 + i * 26, `• ${g}`, 15)));
 
-    // Seed bar
-    const slot = 64, gap = 10;
-    const barW = CROP_ORDER.length * slot + (CROP_ORDER.length - 1) * gap + 28;
+    // Tool bar: hoe, watering can, then seed bags
+    const slot = 60, gap = 8;
+    const barW = HELD_ORDER.length * slot + (HELD_ORDER.length - 1) * gap + 28;
     const bx = (VIEW_W - barW) / 2, by = VIEW_H - slot - 40;
     c.add(panel(this, bx, by, barW, slot + 28));
-    const selected = this.registry.get('seed') as CropId;
-    CROP_ORDER.forEach((id, i) => {
+    const held = (this.registry.get('held') as Held) ?? 'hoe';
+    HELD_ORDER.forEach((h, i) => {
       const x = bx + 14 + i * (slot + gap), y = by + 8;
+      const on = h === held;
       const g = this.add.graphics();
-      g.fillStyle(id === selected ? 0xffe2a8 : 0xf3e4cc, 1).fillRoundedRect(x, y, slot, slot, 8);
-      g.lineStyle(id === selected ? 3 : 1, id === selected ? 0xe08a3a : EDGE, 1).strokeRoundedRect(x, y, slot, slot, 8);
+      g.fillStyle(on ? 0xffe2a8 : 0xf3e4cc, 1).fillRoundedRect(x, y, slot, slot, 8);
+      g.lineStyle(on ? 3 : 1, on ? 0xe08a3a : EDGE, 1).strokeRoundedRect(x, y, slot, slot, 8);
       c.add(g);
-      c.add(this.add.image(x + slot / 2, y + slot / 2 - 2, 'crops', `${id}-icon`).setScale(1.5));
+      if (isSeed(h)) {
+        c.add(this.add.image(x + slot / 2, y + slot / 2 - 2, 'crops', `${h}-icon`).setScale(1.4));
+        c.add(text(this, x + slot - 6, y + slot - 18, `x${s.seeds[h]}`, 14, INK, true).setOrigin(1, 0));
+      } else c.add(this.add.image(x + slot / 2, y + slot / 2, 'tool_icons', h === 'hoe' ? 0 : 1).setScale(h === 'hoe' ? 1.3 : 1.6));
       c.add(text(this, x + 5, y + 2, String(i + 1), 12, '#8a6a5a', true));
-      c.add(text(this, x + slot - 6, y + slot - 18, `x${s.seeds[id]}`, 14, INK, true).setOrigin(1, 0));
       const hit = this.add.zone(x, y, slot, slot).setOrigin(0).setInteractive({ useHandCursor: true });
-      hit.on('pointerdown', () => this.game.events.emit(EV.selectSeed, id));
+      hit.on('pointerdown', () => this.game.events.emit(EV.selectSeed, h));
       c.add(hit);
     });
-    c.add(text(this, VIEW_W / 2, by + slot + 10, `${CROPS[selected].name} seeds selected`, 13, '#8a6a5a').setOrigin(0.5, 0));
+    const heldLabel = held === 'hoe' ? 'Hoe: tills the soil' : held === 'can' ? 'Watering can: waters soil and crops' : `${CROPS[held].name} seeds: plant in tilled soil`;
+    c.add(text(this, VIEW_W / 2, by + slot + 10, heldLabel, 13, '#8a6a5a').setOrigin(0.5, 0));
+
+    // Menu button
+    c.add(panel(this, 12, 84, 112, 32));
+    c.add(text(this, 26, 91, 'Menu  (Esc)', 15, INK, true));
+    const mh = this.add.zone(12, 84, 112, 32).setOrigin(0).setInteractive({ useHandCursor: true });
+    mh.on('pointerdown', () => !this.registry.get('modal') && this.game.events.emit(EV.menu));
+    c.add(mh);
 
     const basket = CROP_ORDER.filter((id) => s.produce[id] > 0).map((id) => `${s.produce[id]} ${CROPS[id].name.toLowerCase()}`);
     if (basket.length) {
@@ -102,6 +125,7 @@ export class UIScene extends Phaser.Scene {
       new Phaser.Geom.Rectangle(12, 12, 240, 64),
       new Phaser.Geom.Rectangle(jx, 12, 320, jh),
       new Phaser.Geom.Rectangle(bx, by, barW, slot + 28),
+      new Phaser.Geom.Rectangle(12, 84, 112, 32),
     ]);
   }
 

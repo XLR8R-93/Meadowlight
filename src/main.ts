@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W } from './config';
-import { BootScene } from './scenes/BootScene';
+import { AudioScene, BootScene } from './scenes/BootScene';
+import { TitleScene } from './scenes/TitleScene';
 import { WorldScene } from './scenes/WorldScene';
 import { UIScene } from './scenes/UIScene';
 
@@ -13,7 +14,7 @@ const game = new Phaser.Game({
   backgroundColor: '#2b2233',
   physics: { default: 'arcade', arcade: { debug: false } },
   scale: { mode: Phaser.Scale.NONE, autoCenter: Phaser.Scale.CENTER_BOTH },
-  scene: [BootScene, WorldScene, UIScene],
+  scene: [BootScene, AudioScene, WorldScene, UIScene, TitleScene],
 });
 
 // Scale the game by whole art pixels only (each art pixel is 2 canvas pixels),

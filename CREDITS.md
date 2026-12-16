@@ -23,6 +23,7 @@ Meadowlight's code is original. All art and sound comes from free, openly licens
 - **[LPC] Cats and Dogs** by bluecarrot16 and others (Apollo). CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-cats-and-dogs
 - **[LPC] Trees** by bluecarrot16 and others. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-trees
 - **[LPC] Flowers / Plants / Fungi / Wood** by bluecarrot16 and others. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-flowers-plants-fungi-wood
+- **[LPC] Hand Tools** (hoe and watering can) by bluecarrot16, Pierre Vigier, Tuomo Untinen, Johannes Sjölund (wulax) and Inboxninja. CC-BY-SA 3.0. https://opengameart.org/content/lpc-hand-tools
 - **[LPC] Medieval Village Decorations** by bluecarrot16 and others. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-medieval-village-decorations
 
 ## Characters (the player and Rosa)

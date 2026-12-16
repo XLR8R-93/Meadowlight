@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CROPS, CROP_ORDER } from '../data/crops';
+import { TITLE_BACKDROP } from './WorldScene';
 
 const A = 'assets/';
 export const MUSIC = ['town_theme', 'early_rain', 'woodland_fantasy', 'warm_fireplace'] as const;
@@ -24,6 +25,10 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('apollo', A + 'apollo.png', { frameWidth: 32, frameHeight: 32 });
     this.load.image('terrain', A + 'terrain.png');
     this.load.image('soil', A + 'soil.png');
+    this.load.image('soil_wet', A + 'soil_wet.png');
+    this.load.spritesheet('player_hoe', A + 'player_hoe.png', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('player_can', A + 'player_can.png', { frameWidth: 64, frameHeight: 64 });
+    this.load.spritesheet('tool_icons', A + 'tool_icons.png', { frameWidth: 48, frameHeight: 48 });
     this.load.image('crops', A + 'crops.png');
     this.load.image('house_home', A + 'house_home.png');
     this.load.image('house_shop', A + 'house_shop.png');
@@ -35,8 +40,9 @@ export class BootScene extends Phaser.Scene {
     this.addFrames();
     this.makeGlowTextures();
     this.makeAnims();
-    this.scene.start('world');
-    this.scene.launch('ui');
+    this.scene.launch('audio');
+    this.scene.start('world', TITLE_BACKDROP);
+    this.scene.launch('title');
   }
 
   /** Name the 32px tiles we use from the big LPC sheets. */
@@ -49,8 +55,10 @@ export class BootScene extends Phaser.Scene {
     block('water', 6, 9);
     block('grass', 21, 0);
     for (let c = 0; c < 3; c++) terrain.add(`flowers-${c}`, 0, (21 + c) * 32, 11 * 32, 32, 32);
-    const soil = this.textures.get('soil');
-    for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) soil.add(`soil-${c}-${r}`, 0, c * 32, r * 32, 32, 32);
+    for (const key of ['soil', 'soil_wet']) {
+      const soil = this.textures.get(key);
+      for (let c = 0; c < 3; c++) for (let r = 0; r < 6; r++) soil.add(`soil-${c}-${r}`, 0, c * 32, r * 32, 32, 32);
+    }
     const crops = this.textures.get('crops');
     const rows = [256, 0, 64, 128, 192]; // planted, three growing stages, ripe
     for (const id of CROP_ORDER) {
@@ -104,11 +112,21 @@ export class BootScene extends Phaser.Scene {
     ['up', 'left', 'down', 'right'].forEach((dir, row) => {
       this.anims.create({ key: `walk-${dir}`, frames: this.anims.generateFrameNumbers('player', { start: row * 9 + 1, end: row * 9 + 8 }), frameRate: 11, repeat: -1 });
       this.anims.create({ key: `idle-${dir}`, frames: this.anims.generateFrameNumbers('player_idle', { start: row * 2, end: row * 2 + 1 }), frameRate: 1.5, repeat: -1 });
+      // Tools (thrust rows: up, left, down, right; 8 frames each)
+      this.anims.create({ key: `hoe-${dir}`, frames: this.anims.generateFrameNumbers('player_hoe', { frames: [0, 1, 2, 3, 4, 5, 6, 7].map((f) => row * 8 + f) }), frameRate: 16 });
+      this.anims.create({ key: `can-${dir}`, frames: this.anims.generateFrameNumbers('player_can', { frames: [1, 4, 5, 5, 5, 4, 1].map((f) => row * 8 + f) }), frameRate: 11 });
     });
     this.anims.create({ key: 'rosa-idle', frames: this.anims.generateFrameNumbers('rosa', { start: 4, end: 5 }), frameRate: 1.2, repeat: -1 });
     // Apollo rows: right, up, down, left. Column 3 is lying down (rows 0 and 3) or sitting (row 2).
     ['right', 'up', 'down', 'left'].forEach((dir, row) => {
       this.anims.create({ key: `dog-${dir}`, frames: this.anims.generateFrameNumbers('apollo', { frames: [row * 4, row * 4 + 1, row * 4 + 2, row * 4 + 1] }), frameRate: 9, repeat: -1 });
     });
+  }
+}
+
+/** An invisible scene that never stops, so music fades keep running across screens. */
+export class AudioScene extends Phaser.Scene {
+  constructor() {
+    super('audio');
   }
 }

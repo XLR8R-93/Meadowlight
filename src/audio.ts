@@ -27,7 +27,7 @@ export class Audio {
   }
 
   private tweens() {
-    return this.game.scene.getScene('ui').tweens;
+    return this.game.scene.getScene('audio').tweens;
   }
 
   playMusic(key: string) {
@@ -60,6 +60,10 @@ export class Audio {
       this.tweens().add({ targets: snd, volume: vol, duration: 1500 });
       this.ambience.set(key, { snd, vol });
     }
+  }
+
+  get muted() {
+    return this.settings.muted;
   }
 
   toggleMute() {
