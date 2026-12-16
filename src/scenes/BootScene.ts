@@ -31,7 +31,7 @@ export class BootScene extends Phaser.Scene {
     // Farm animals: 4 rows (up, left, down, right) of 4 frames.
     for (const n of ['hen_walk', 'hen_eat']) this.load.spritesheet(n, A + `${n}.png`, { frameWidth: 32, frameHeight: 32 });
     for (const n of ['cow_walk', 'cow_eat']) this.load.spritesheet(n, A + `${n}.png`, { frameWidth: 128, frameHeight: 128 });
-    for (const n of ['coop', 'shed']) this.load.image(n, A + `${n}.png`);
+    for (const n of ['coop_small', 'shed']) this.load.image(n, A + `${n}.png`);
     this.load.image('products', A + 'products.png');
     this.load.image('terrain', A + 'terrain.png');
     this.load.image('soil', A + 'soil.png');

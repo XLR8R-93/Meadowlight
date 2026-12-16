@@ -102,8 +102,13 @@ function addFence(props: Prop[], solids: Rect[]) {
 
 /** Kept open for the coop and cow shed Mark can build, east of the field. */
 export const FARMYARD: Rect = { x: 770, y: 96, w: 290, h: 400 };
-export const COOP_AT = { x: 880, y: 290 };
-export const SHED_AT = { x: 975, y: 476 };
+/** The hen house stands at the back of a small fenced run; the cow shed sits below it. */
+export const COOP_AT = { x: 880, y: 222 };
+export const SHED_AT = { x: 880, y: 520 };
+/** The hens' run, in tiles: fence corners and the gap in the bottom rail where she walks in. */
+export const HEN_RUN = { x0: 25, y0: 5, x1: 31, y1: 9, gate: 28 };
+/** Where the hens potter about inside the run (pixels). */
+export const HEN_YARD: Rect = { x: 842, y: 236, w: 140, h: 44 };
 
 /** Each house: its sprite, top-left corner and the room inside. Step-out spots are just below the door. */
 export const HOUSES = {
@@ -178,16 +183,14 @@ export function buildOutdoors(): MapDef {
   hotspots.push({ kind: 'ship', rect: grow(chest.solid!, 10) });
   add(prop('village', 'woodpile', 168, 232));
   add(prop('village', 'scarecrow', 800, 300), ["Your scarecrow's hat has seen better days. The crows don't seem to mind."]);
-  add(prop('village', 'haybale', 804, 470));
+  add(prop('village', 'haybale', 978, 506));
   // Mark's yard: a stump he works at, beside his woodpile
   add(prop('village', 'woodpile', 1500, 372), ['Neatly stacked oak and pine, sorted by some system only Mark understands.']);
   addFence(props, solids);
   add(prop('village', 'sign_board', 11 * T + 6, 11 * T - 4), ['Your field. Till, plant and water anything inside the fence.', 'Crops grow a little every night.']);
-  add(prop('decor', 'sunflower', 120, 300, { solid: undefined }));
-  add(prop('decor', 'flower4', 330, 330, { solid: undefined }));
 
   // Road lamps and the village
-  for (const tx of [10, 26, 34, 42]) {
+  for (const tx of [10, 24, 34, 42]) {
     add(prop('village', 'lamp_post', tx * T + 16, 16 * T + 10, { glows: [{ kind: 'lantern', x: tx * T + 16, y: 16 * T - 92 }] }));
   }
   add(prop('village', 'lamp_post', 36 * T, 12 * T - 6, { glows: [{ kind: 'lantern', x: 36 * T, y: 12 * T - 108 }] }));
@@ -372,3 +375,6 @@ export function buildOutdoors(): MapDef {
 /** The two flower planters either side of her door (bottom-centre of each box). */
 export const PLANTER_AT = [{ x: 216, y: 312 }, { x: 288, y: 312 }];
 export const planterRect = (box: number): Rect => ({ x: PLANTER_AT[box].x - 20, y: PLANTER_AT[box].y - 44, w: 40, h: 44 });
+
+/** Mark's garden bench and its two lanterns, looking out over the pond (once he has built them). */
+export const POND_BENCH = { x: 240, y: 664 };

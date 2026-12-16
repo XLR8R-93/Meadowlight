@@ -40,6 +40,7 @@ export class Decorator {
   private walls?: Phaser.Physics.Arcade.StaticGroup;
   private collider?: Phaser.Physics.Arcade.Collider;
   private ghost?: Phaser.GameObjects.Image;
+  private area?: Phaser.GameObjects.Graphics;
   private placing?: { id: string; moving?: Placed };
   private arranging = false;
   private yardOpen?: Set<string>;
@@ -242,12 +243,27 @@ export class Decorator {
     this.stopPlacing();
     this.placing = { id, moving };
     if (moving) this.render();
+    this.showGardenArea();
   }
 
   private stopPlacing() {
     this.ghost?.destroy();
     this.ghost = undefined;
     this.placing = undefined;
+    this.area?.destroy();
+    this.area = undefined;
+  }
+
+  /** Outside, softly light up her garden so it's clear where garden things can go. */
+  private showGardenArea() {
+    if (this.where() !== 'outdoors') return;
+    const g = this.h.scene.add.graphics().setDepth(0.9);
+    g.fillStyle(0xfff2c0, 0.16).lineStyle(1, 0xfff2c0, 0.35);
+    for (const k of this.gardenOpen()) {
+      const [tx, ty] = k.split(',').map(Number);
+      g.fillRect(tx * TILE + 1, ty * TILE + 1, TILE - 2, TILE - 2);
+    }
+    this.area = g;
   }
 
   private confirm() {

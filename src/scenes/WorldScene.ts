@@ -14,7 +14,7 @@ import { NpcId, PEOPLE, PEOPLE_ORDER, spotFor } from '../data/people';
 import { ITEM_ORDER, itemName, withArticle } from '../data/items';
 import { ensureForage, pickForage } from '../systems/forage';
 import { BUILDS, BUILD_ORDER, BuildId, canOrder, collectEggs, eggsWaiting, isBuilt, milk, order, pet } from '../systems/ranch';
-import { COOP_AT, PLACES, PLANTER_AT, SHED_AT, planterRect } from '../world/outdoors';
+import { COOP_AT, HEN_RUN, HEN_YARD, PLACES, PLANTER_AT, POND_BENCH, SHED_AT, planterRect } from '../world/outdoors';
 import { BLOOM_DAYS, FLOWERS, FLOWER_ORDER, FLOWER_PRICE, SLOTS_PER_PLANTER, boxState, daysToBloom, pickBox, plantBox, slotsOf, stageOf } from '../systems/planters';
 import { discover, exploreHint } from '../systems/places';
 import { answer, isWeddingDay, marry, openQuestion } from '../systems/romance';
@@ -511,17 +511,19 @@ export class WorldScene extends Phaser.Scene {
       this.drawPlanters();
     }
     if (isBuilt(this.state, 'garden')) {
-      this.add.image(372, 306, 'village', 'bench').setOrigin(0.5, 1).setDepth(306);
-      wall({ x: 348, y: 290, w: 48, h: 14 });
-      for (const x of [336, 408]) {
-        this.add.image(x, 300, 'village', 'lantern').setOrigin(0.5, 1).setDepth(300).setScale(0.7);
-        addGlow(this, 'lantern', x, 286, this.map, this.state.weather);
+      const { x: bx, y: by } = POND_BENCH;
+      this.add.image(bx, by, 'village', 'bench').setOrigin(0.5, 1).setDepth(by);
+      wall({ x: bx - 24, y: by - 16, w: 48, h: 14 });
+      for (const x of [bx - 40, bx + 40]) {
+        this.add.image(x, by - 6, 'village', 'lantern').setOrigin(0.5, 1).setDepth(by - 6).setScale(0.7);
+        addGlow(this, 'lantern', x, by - 20, this.map, this.state.weather);
       }
     }
     if (isBuilt(this.state, 'coop')) {
-      this.add.image(COOP_AT.x, COOP_AT.y, 'coop').setOrigin(0.5, 1).setDepth(COOP_AT.y);
-      wall({ x: COOP_AT.x - 56, y: COOP_AT.y - 74, w: 112, h: 60 });
-      this.coopRect = { x: COOP_AT.x - 60, y: COOP_AT.y - 100, w: 120, h: 122 };
+      this.add.image(COOP_AT.x, COOP_AT.y, 'coop_small').setOrigin(0.5, 1).setDepth(COOP_AT.y);
+      wall({ x: COOP_AT.x - 44, y: COOP_AT.y - 52, w: 88, h: 46 });
+      this.coopRect = { x: COOP_AT.x - 46, y: COOP_AT.y - 110, w: 92, h: 112 };
+      this.henRunFence(wall);
     }
     if (isBuilt(this.state, 'shed')) {
       this.add.image(SHED_AT.x, SHED_AT.y, 'shed').setOrigin(0.5, 1).setDepth(SHED_AT.y - 40);
@@ -533,7 +535,7 @@ export class WorldScene extends Phaser.Scene {
     this.physics.add.collider(this.player, walls);
     this.state.farm.animals.forEach((a, i) => {
       const home: Rect = a.kind === 'hen'
-        ? { x: COOP_AT.x - 70, y: COOP_AT.y + 14, w: 130, h: 90 }
+        ? HEN_YARD
         : { x: SHED_AT.x - 36, y: SHED_AT.y - 40, w: 72, h: 10 };
       const x = home.x + Math.random() * home.w, y = home.y + Math.random() * home.h;
       const sprite = this.add.sprite(x, y, `${a.kind}_walk`, 8).setDepth(y + 8);
@@ -1049,6 +1051,25 @@ export class WorldScene extends Phaser.Scene {
   private basketText() {
     const items = ITEM_ORDER.filter((c) => this.state.produce[c] > 0).map((c) => `${this.state.produce[c]} ${itemName(c)}`);
     return items.length ? items.join(', ') : 'empty';
+  }
+
+  /** A little wooden fence round the hens' run, with a gap at the front for her to walk in. */
+  private henRunFence(wall: (r: Rect) => void) {
+    const { x0, y0, x1, y1, gate } = HEN_RUN;
+    // Frames in fence.png: 1 rail, 3 post, 4 post with rail down, 6/8 top corners, 12/14 bottom corners.
+    const put = (tx: number, ty: number, frame: number) =>
+      this.add.image(tx * TILE + 16, ty * TILE + 32, 'fence', String(frame)).setOrigin(0.5, 1).setDepth(ty * TILE + 32);
+    for (let tx = x0; tx <= x1; tx++) {
+      put(tx, y0, tx === x0 ? 6 : tx === x1 ? 8 : 1);
+      if (tx !== gate) put(tx, y1, tx === x0 ? 12 : tx === x1 ? 14 : tx === gate - 1 || tx === gate + 1 ? 3 : 1);
+    }
+    for (let ty = y0 + 1; ty < y1; ty++) { put(x0, ty, 4); put(x1, ty, 4); }
+    const top = y0 * TILE + 18, bottom = y1 * TILE + 18;
+    wall({ x: x0 * TILE + 8, y: top, w: (x1 - x0) * TILE + 16, h: 10 });
+    wall({ x: x0 * TILE + 10, y: top, w: 12, h: bottom - top + 10 });
+    wall({ x: x1 * TILE + 10, y: top, w: 12, h: bottom - top + 10 });
+    wall({ x: x0 * TILE + 8, y: bottom, w: (gate - x0) * TILE - 8, h: 10 });
+    wall({ x: (gate + 1) * TILE, y: bottom, w: (x1 - gate) * TILE + 8, h: 10 });
   }
 
   // ---------- flower planters ----------
