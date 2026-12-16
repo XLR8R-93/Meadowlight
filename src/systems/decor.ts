@@ -1,6 +1,6 @@
 import { DECOR_BY_ID, DecorDef, FLOORS, WALLPAPERS, fitsIndoors, fitsOutdoors } from '../data/decor';
 import type { GameState, Placed } from '../state/GameState';
-import { BED_TILES, DOOR_TILE, HOME_EXIT_TX, HOME_H, HOME_W, HOME_WALL_ROWS, KEEP_CLEAR } from '../world/homeLayout';
+import { BENCH_TILES, DOOR_TILE, FIXED_TILES, GARDEN_BENCH_TILES, HOME_EXIT_TX, HOME_H, HOME_W, HOME_WALL_ROWS, KEEP_CLEAR } from '../world/homeLayout';
 
 /** What a new cottage starts with: the same cosy things as before, now movable. */
 export const DEFAULT_HOME: Placed[] = [
@@ -28,8 +28,8 @@ export const tilesOf = (def: DecorDef, x: number, y: number) => {
 };
 
 /** Tiles that block walking indoors: the bed and every solid piece. */
-function blockedIndoors(s: GameState, except?: Placed): Set<string> {
-  const b = new Set(BED_TILES.map(([x, y]) => key(x, y)));
+export function blockedIndoors(s: GameState, except?: Placed): Set<string> {
+  const b = new Set(FIXED_TILES.map(([x, y]) => key(x, y)));
   for (const p of s.home.placed) {
     if (p === except || p.map !== 'home') continue;
     const def = DECOR_BY_ID[p.id];
@@ -73,7 +73,7 @@ export function canPlaceIndoors(s: GameState, def: DecorDef, x: number, y: numbe
   const sameLayer = s.home.placed.filter((p) => p !== moving && p.map === 'home' && DECOR_BY_ID[p.id]
     && (DECOR_BY_ID[p.id].kind === 'rug') === (def.kind === 'rug') && DECOR_BY_ID[p.id].kind !== 'wall');
   const used = new Set(sameLayer.flatMap((p) => tilesOf(DECOR_BY_ID[p.id], p.x, p.y).map(([a, b]) => key(a, b))));
-  if (def.kind !== 'rug') BED_TILES.forEach(([a, b]) => used.add(key(a, b)));
+  if (def.kind !== 'rug') FIXED_TILES.forEach(([a, b]) => used.add(key(a, b)));
   if (tiles.some(([a, b]) => used.has(key(a, b)))) return 'taken';
   if (def.walkable) return 'ok';
   if (tiles.some(([a, b]) => KEEP_CLEAR.some(([c, e]) => a === c && b === e))) return 'keep-clear';
@@ -125,6 +125,18 @@ export function store(s: GameState, p: Placed) {
   if (i < 0) return;
   s.home.placed.splice(i, 1);
   s.home.stored[p.id] = (s.home.stored[p.id] ?? 0) + 1;
+}
+
+/** Older saves: put away anything standing where the workbenches now are. */
+export function clearFixedSpots(s: GameState) {
+  const hits = (p: Placed, spots: Array<[number, number]>) => {
+    const def = DECOR_BY_ID[p.id];
+    return !!def && def.kind !== 'wall' && tilesOf(def, p.x, p.y).some(([a, b]) => spots.some(([c, e]) => a === c && b === e));
+  };
+  for (const p of [...s.home.placed]) {
+    const def = DECOR_BY_ID[p.id];
+    if (p.map === 'home' ? def?.kind !== 'rug' && hits(p, BENCH_TILES) : hits(p, GARDEN_BENCH_TILES)) store(s, p);
+  }
 }
 
 /** Wallpaper and floors: buy once, switch any time. */

@@ -6,7 +6,7 @@ import { TITLE_BACKDROP } from './WorldScene';
 const A = 'assets/';
 export const MUSIC = ['town_theme', 'early_rain', 'woodland_fantasy', 'warm_fireplace'] as const;
 export const AMBIENCE = ['forest_ambience', 'rain', 'fire'] as const;
-export const SFX = ['till', 'water', 'plant', 'harvest', 'coins', 'door', 'click'] as const;
+export const SFX = ['till', 'water', 'plant', 'harvest', 'coins', 'door', 'click', 'dog_bark', 'dog_woof', 'dog_whine', 'dog_pant', 'dog_paws'] as const;
 export type Sfx = (typeof SFX)[number];
 
 export class BootScene extends Phaser.Scene {
@@ -42,7 +42,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('crops', A + 'crops.png');
     this.load.image('forage', A + 'forage.png');
     for (const h of ['home', 'shop', 'mark', 'ivy', 'rosa', 'tobias', 'mill']) this.load.image(`house_${h}`, A + `house_${h}.png`);
-    for (const a of ['decor', 'village', 'interior', 'extra', 'furnish']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
+    for (const a of ['decor', 'village', 'interior', 'extra', 'furnish', 'planter']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
     // Autumn and winter copies of the trees, same layout as decor.
     for (const season of ['autumn', 'winter']) this.load.atlas(`decor_${season}`, A + `decor_${season}.png`, A + 'decor.json');
     for (const m of [...MUSIC, ...AMBIENCE]) this.load.audio(m, A + `audio/${m}.mp3`);
@@ -143,7 +143,14 @@ export class BootScene extends Phaser.Scene {
       }));
       t.refresh();
     };
-    pixels('petal', ['.##.', '####', '.##o']);
+    // Cherry blossom petals: drawn in real pinks (not tinted white), so they never read as snow.
+    const pc = this.textures.createCanvas('petal', 6, 5)!;
+    const pctx = pc.getContext();
+    const pal: Record<string, string> = { d: '#d9607f', p: '#f08aa6', l: '#ffc2d2' };
+    ['.dd...', 'dppd..', 'dplpd.', '.dppdd', '..ddd.'].forEach((r, y) => [...r].forEach((ch, x) => {
+      if (pal[ch]) { pctx.fillStyle = pal[ch]; pctx.fillRect(x, y, 1, 1); }
+    }));
+    pc.refresh();
     pixels('leaf', ['..##', '.###', '###.', 'o#..']);
     pixels('snowflake', ['.o.', 'o#o', '.o.']);
     // A little water drop shown over thirsty crops.

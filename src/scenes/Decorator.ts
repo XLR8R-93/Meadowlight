@@ -266,7 +266,7 @@ export class Decorator {
     this.render();
     // Keep placing if she has more of the same in storage.
     if (!pl.moving && s.home.stored[pl.id]) this.startPlacing(pl.id);
-    else if (!this.arranging) this.h.toast(`Placed! Esc, then Decorate, to add or move more.`);
+    else if (!this.arranging) this.h.toast(`Placed! Use your workbench to add or move more.`);
   }
 
   // ---------- menus ----------

@@ -3,7 +3,7 @@ import { MapId } from '../state/GameState';
 export interface Rect { x: number; y: number; w: number; h: number }
 export type Ground = 'grass' | 'path' | 'water' | 'field' | 'bridge';
 export type HouseAtlas = 'house_home' | 'house_shop' | 'house_mark' | 'house_ivy' | 'house_rosa' | 'house_tobias' | 'house_mill';
-export type Atlas = 'decor' | 'village' | 'interior' | 'extra' | 'fence' | HouseAtlas;
+export type Atlas = 'decor' | 'village' | 'interior' | 'extra' | 'fence' | 'planter' | HouseAtlas;
 export type Glow = 'lantern' | 'window' | 'fire' | 'lamp';
 export type Face = 'up' | 'down' | 'left' | 'right';
 
@@ -23,7 +23,7 @@ export interface Prop {
   depth?: number;
 }
 
-export type HotspotKind = 'door' | 'ship' | 'shop' | 'sleep' | 'note' | 'apollo-bed';
+export type HotspotKind = 'door' | 'ship' | 'shop' | 'sleep' | 'note' | 'apollo-bed' | 'bench';
 
 export interface Hotspot {
   kind: HotspotKind;

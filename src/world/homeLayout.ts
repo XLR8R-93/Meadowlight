@@ -7,6 +7,12 @@ const T = 32;
 
 /** Tiles taken by the fixed bed. */
 export const BED_TILES: Array<[number, number]> = [[0, 3], [1, 3], [0, 4], [1, 4]];
+/** Her workbench against the back wall, where she plans how to decorate. */
+export const BENCH_TILES: Array<[number, number]> = [[10, 3], [11, 3]];
+/** Fixed things nothing can be put on: the bed and the workbench. */
+export const FIXED_TILES: Array<[number, number]> = [...BED_TILES, ...BENCH_TILES];
+/** The garden workbench outside, to the right of her cottage (outdoor tiles). */
+export const GARDEN_BENCH_TILES: Array<[number, number]> = [[11, 7], [12, 7]];
 /** Spots kept clear so nobody gets boxed in: Apollo by the fire, her husband, the children, the bedside, where she wakes. */
 export const APOLLO_TILE: [number, number] = [6, 3];
 export const SPOUSE_TILE: [number, number] = [8, 6];

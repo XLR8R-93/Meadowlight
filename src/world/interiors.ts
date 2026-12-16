@@ -22,6 +22,8 @@ export function buildHome(): MapDef {
     p('bed', 48, 160, { x: 18, y: 100, w: 60, h: 58 }),
     p('chimney', 176, 64),
     p('fire1', 176, 96, { x: 162, y: 70, w: 28, h: 26 }, { anim: ['fire1', 'fire2'], glows: [{ kind: 'fire', x: 176, y: 88 }] }),
+    // Her workbench, where she plans how to arrange the cottage.
+    { atlas: 'planter', frame: 'workbench', x: 352, y: 128, solid: { x: 324, y: 100, w: 56, h: 26 } },
   ];
   const door = HOME_EXIT_TX * T;
   return {
@@ -32,6 +34,7 @@ export function buildHome(): MapDef {
     hotspots: [
       { kind: 'door', auto: true, rect: { x: door, y: HOME_H * T - 10, w: 32, h: 20 }, target: { map: 'outdoors', ...HOME_DOOR_OUT, face: 'down' } },
       { kind: 'sleep', rect: { x: 14, y: 92, w: 68, h: 72 } },
+      { kind: 'bench', rect: { x: 322, y: 88, w: 60, h: 44 } },
       { kind: 'note', rect: { x: 156, y: 64, w: 40, h: 40 }, lines: ["The fire crackles and pops. It's Apollo's favourite spot."], rainLines: ['Rain patters on the roof while the fire keeps you warm.'] },
     ],
     music: { clear: 'warm_fireplace', rain: 'warm_fireplace' },

@@ -47,7 +47,7 @@ const PATHS: Rect[] = [
 const FOREST = tiles(26, 20, 31, 27);
 
 /** Her garden: the grass around her cottage where she can put benches, a pond, trees and more. */
-export const YARD: Rect[] = [tiles(1, 2, 5, 7), tiles(11, 2, 2, 6), tiles(1, 9, 5, 9), tiles(9, 13, 3, 4)];
+export const YARD: Rect[] = [tiles(1, 2, 5, 7), tiles(11, 2, 2, 5), tiles(1, 9, 5, 9), tiles(9, 13, 3, 4)];
 
 /** Named places around the valley. She finds each one by walking into it. */
 export interface Place { id: string; name: string; rect: Rect; hint: string }
@@ -170,6 +170,10 @@ export function buildOutdoors(): MapDef {
     if (lines && p.solid) hotspots.push({ kind: 'note', rect: grow(p.solid, 10), lines, rainLines });
     return p;
   };
+  // Her garden workbench, to the right of the cottage: where she plans the garden.
+  props.push({ atlas: 'planter', frame: 'workbench', x: 384, y: 256, solid: { x: 356, y: 232, w: 56, h: 22 } });
+  hotspots.push({ kind: 'bench', rect: { x: 354, y: 216, w: 60, h: 44 } });
+  // The flower planters Mark builds stand either side of her door (drawn in WorldScene once built).
   const chest = add(prop('village', 'chest', 160, 290));
   hotspots.push({ kind: 'ship', rect: grow(chest.solid!, 10) });
   add(prop('village', 'woodpile', 168, 232));
@@ -364,3 +368,7 @@ export function buildOutdoors(): MapDef {
     music: { clear: 'town_theme', rain: 'early_rain' },
   };
 }
+
+/** The two flower planters either side of her door (bottom-centre of each box). */
+export const PLANTER_AT = [{ x: 216, y: 312 }, { x: 288, y: 312 }];
+export const planterRect = (box: number): Rect => ({ x: PLANTER_AT[box].x - 20, y: PLANTER_AT[box].y - 44, w: 40, h: 44 });

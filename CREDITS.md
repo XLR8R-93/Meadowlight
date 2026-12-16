@@ -18,6 +18,10 @@ Meadowlight's code is original. All art and sound comes from free, openly licens
 - **40 CC0 water / splash / slime SFX** by rubberduck (watering). CC0. https://opengameart.org/content/40-cc0-water-splash-slime-sfx
 - **50 RPG sound effects** by Kenney (planting, harvesting, coins, doors). CC0. https://opengameart.org/content/50-rpg-sound-effects
 - **51 UI sound effects** by Kenney (clicks). CC0. https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks
+- **Dog sounds** by pauliuw (Apollo's bark and happy whine). CC0. https://opengameart.org/content/dog-sounds
+- **Dog barking mono** by Brandon Morris (Apollo's woof). CC0 / OGA-BY 3.0. https://opengameart.org/content/dog-barking-mono
+- **Dog running** by congusbongus (Apollo's paws). CC-BY 3.0. https://opengameart.org/content/dog-running-0
+- Apollo's soft panting was made for Meadowlight.
 
 ## Art (Liberated Pixel Cup style)
 - **LPC Tile Atlas** by adrix89 and the LPC contributors (Lanea Zimmerman, Daniel Cook, Casper Nilsson and others). CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-tile-atlas
@@ -35,7 +39,7 @@ Meadowlight's code is original. All art and sound comes from free, openly licens
 - Egg and milk icons were drawn for Meadowlight.
 - **LPC Tile Atlas2** (furniture, cherry trees, bird bath, rowboat, curtains, vases) by adrix89 and the LPC contributors. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-tile-atlas2
 - Rugs, the garden pond frame and the cradle were drawn for Meadowlight (the pond uses LPC water tiles).
-- **[LPC] Medieval Village Decorations** (market stalls, shelters, well, wheelbarrow, logs) by bluecarrot16 and others. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-medieval-village-decorations
+- **[LPC] Medieval Village Decorations** (market stalls, shelters, well, wheelbarrow, logs, the flower planters and workbenches) by bluecarrot16 and others. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-medieval-village-decorations
 
 ## Characters (the player, the villagers and the children)
 Built from the Universal LPC Spritesheet Character Generator layers (body, heads, eyes, hair, boots, skirt, shirt, apron).

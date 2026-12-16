@@ -100,10 +100,10 @@ export function addSeasonDrift(scene: Phaser.Scene, season: Season) {
     speedY: { min: 22, max: 42 },
     speedX: { min: -38, max: -14 },
     rotate: { min: 0, max: 360 },
-    tint: season === 'Spring' ? [0xffc8d8, 0xffe0ea, 0xfff0f4] : [0xe0782c, 0xc8501e, 0xe8a040, 0xb86a2a],
+    ...(season === 'Spring' ? { scale: { min: 1, max: 1.4 } } : { tint: [0xe0782c, 0xc8501e, 0xe8a040, 0xb86a2a] }),
     alpha: { start: 0.95, end: 0.6 },
     quantity: 1,
-    frequency: season === 'Spring' ? 520 : 360,
+    frequency: season === 'Spring' ? 700 : 360,
   }).setScrollFactor(0).setDepth(LIGHT_DEPTH + 10);
 }
 

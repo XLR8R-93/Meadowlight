@@ -96,7 +96,7 @@ describe('saving', () => {
       plots: { '15,10': { tilled: true, watered: false, crop: { id: 'strawberry', growth: 2 } } },
       player: { x: 1, y: 2 }, pettedApolloToday: false, lastSavedAt: 0, stats: { harvested: 3, shipped: 1, daysPlayed: 4 } }));
     const s = load(store, 'k')!;
-    expect(s.version).toBe(7);
+    expect(s.version).toBe(8);
     expect(s.day).toBe(5);
     expect(s.seeds.pumpkin).toBe(2);
     expect(s.produce.pumpkin).toBe(2);

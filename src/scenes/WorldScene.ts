@@ -10,18 +10,19 @@ import { canJoin, festivalToday, joinFestival } from '../systems/festivals';
 import { FarmAction, Held, MorningReport, actionFor, heldOrder, apply, buySeeds, getPlot, isRipe, shipAll, sleep, whyNot } from '../systems/farm';
 import { goals } from '../systems/journal';
 import { lpcPiece, lpcQuads } from '../world/autotile';
-import { APOLLO_HOME } from '../world/interiors';
 import { NpcId, PEOPLE, PEOPLE_ORDER, spotFor } from '../data/people';
 import { ITEM_ORDER, itemName, withArticle } from '../data/items';
 import { ensureForage, pickForage } from '../systems/forage';
 import { BUILDS, BUILD_ORDER, BuildId, canOrder, collectEggs, eggsWaiting, isBuilt, milk, order, pet } from '../systems/ranch';
-import { COOP_AT, PLACES, SHED_AT } from '../world/outdoors';
+import { COOP_AT, PLACES, PLANTER_AT, SHED_AT, planterRect } from '../world/outdoors';
+import { BLOOM_DAYS, FLOWERS, FLOWER_ORDER, FLOWER_PRICE, SLOTS_PER_PLANTER, boxState, daysToBloom, pickBox, plantBox, slotsOf, stageOf } from '../systems/planters';
 import { discover, exploreHint } from '../systems/places';
 import { answer, isWeddingDay, marry, openQuestion } from '../systems/romance';
 import { MAX_HEARTS, canGift, cropName, friend, stage, giveGift, hearts, talk } from '../systems/people';
 import { getMap } from '../world/maps';
 import { Face, Hotspot, MapDef, Rect } from '../world/types';
 import { addBunting, addFireflies, addGlow, addMood, addRain, addSeasonDrift, addSnow } from './fx';
+import { ApolloPet } from './ApolloPet';
 import { Decorator } from './Decorator';
 import { canTalkFamily, isBaby, morningBirth, playWith, startExpecting, GIRL_NAMES, BOY_NAMES } from '../systems/family';
 import { CHILD_TILES, tileFeet } from '../world/homeLayout';
@@ -31,7 +32,7 @@ const DIR: Record<Face, [number, number]> = { up: [0, -1], down: [0, 1], left: [
 const FEET = 26; // player sprite centre to feet
 interface Target { rect: Rect; label: string; ready: boolean; near: boolean; colour: number; use: () => void; tile?: { tx: number; ty: number } }
 const HOTSPOT_LABEL: Partial<Record<Hotspot['kind'], string>> = {
-  ship: 'Sell your crops', shop: 'Buy seeds from Rosa', sleep: 'Sleep until morning', note: 'Look', 'apollo-bed': 'Look',
+  ship: 'Sell your crops', shop: 'Buy seeds from Rosa', sleep: 'Sleep until morning', note: 'Look', 'apollo-bed': 'Look', bench: 'Use your workbench',
 };
 const CREAM = 0xfff4d8, WATER = 0x7ec8ff, GOLD = 0xffd36a, DIM = 0xb8a898;
 
@@ -65,6 +66,7 @@ export class WorldScene extends Phaser.Scene {
   private map!: MapDef;
   private player!: Phaser.Physics.Arcade.Sprite;
   private apollo?: Phaser.GameObjects.Sprite;
+  private apolloPet?: ApolloPet;
   private npcs: Array<{ id: NpcId; sprite: Phaser.GameObjects.Sprite; x: number; y: number; face: Face }> = [];
   private soil = new Map<string, Phaser.GameObjects.Image[]>();
   private crops = new Map<string, Phaser.GameObjects.Image>();
@@ -84,6 +86,7 @@ export class WorldScene extends Phaser.Scene {
   private forageSprites: Phaser.GameObjects.Image[] = [];
   private animals: Array<{ i: number; sprite: Phaser.GameObjects.Sprite; kind: 'hen' | 'cow'; home: Rect }> = [];
   private coopRect?: Rect;
+  private planterArt: Phaser.GameObjects.Image[] = [];
   private decor!: Decorator;
   private roomTiles: Array<{ img: Phaser.GameObjects.Image; y: number }> = [];
   private kids: Array<{ child: Child; obj: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image; x: number; y: number }> = [];
@@ -155,9 +158,11 @@ export class WorldScene extends Phaser.Scene {
       this.events.off(Phaser.Scenes.Events.PRE_UPDATE, this.unsnap, this);
       this.events.off(Phaser.Scenes.Events.POST_UPDATE, this.snap, this);
     });
-    this.apollo = this.map.id === 'home'
-      ? this.add.sprite(APOLLO_HOME.x, APOLLO_HOME.y, 'apollo', 15).setOrigin(0.5, 0.85).setDepth(APOLLO_HOME.y)
+    // Apollo greets her when she comes in through the door (not when she wakes up).
+    this.apolloPet = this.map.id === 'home'
+      ? new ApolloPet(this, () => this.state, () => this.feet(), !this.titleMode && data?.face === 'up')
       : undefined;
+    this.apollo = this.apolloPet?.sprite;
     this.spawnPeople();
     this.spawnForage();
     this.spawnFarmyard();
@@ -500,8 +505,11 @@ export class WorldScene extends Phaser.Scene {
     const walls = this.physics.add.staticGroup();
     const wall = (r: Rect) => walls.add(this.add.zone(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h));
     const winter = this.season === 'Winter';
-    if (isBuilt(this.state, 'flowerboxes') && !winter)
-      [204, 226, 290, 312].forEach((x, i) => this.add.image(x, 292, 'decor', ['flower1', 'flower2', 'flower3', 'flower1'][i]).setOrigin(0.5, 1).setDepth(292));
+    void winter;
+    if (isBuilt(this.state, 'flowerboxes')) {
+      PLANTER_AT.forEach((at) => wall({ x: at.x - 19, y: at.y - 16, w: 38, h: 14 }));
+      this.drawPlanters();
+    }
     if (isBuilt(this.state, 'garden')) {
       this.add.image(372, 306, 'village', 'bench').setOrigin(0.5, 1).setDepth(306);
       wall({ x: 348, y: 290, w: 48, h: 14 });
@@ -791,10 +799,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Apollo dozes by the fire and sits up when she comes close. */
   private updateApollo() {
-    if (!this.apollo) return;
-    const f = this.feet();
-    const near = Math.hypot(f.x - this.apollo.x, f.y - this.apollo.y) < 56;
-    this.apollo.setFrame(near ? 11 : 15);
+    this.apolloPet?.update(this.game.loop.delta);
   }
 
 
@@ -855,6 +860,8 @@ export class WorldScene extends Phaser.Scene {
       const fest = festivalToday(this.state);
       if (fest && this.map.id === 'outdoors' && canJoin(this.state) && inRect(FESTIVAL_TABLE, x, y))
         return { rect: FESTIVAL_TABLE, label: `Join ${fest.name}`, ready: true, near, colour: GOLD, use: () => this.festival() };
+      const box = this.planterAt(x, y);
+      if (box !== undefined) return { rect: planterRect(box), label: this.planterLabel(box), ready: true, near, colour: GOLD, use: () => this.usePlanter(box) };
       const an = this.animalAt(x, y);
       if (an) {
         const a = this.state.farm.animals[an.i];
@@ -880,7 +887,7 @@ export class WorldScene extends Phaser.Scene {
       const n = this.npcAt(x, y);
       if (n) return { rect: { x: n.x - 16, y: n.y - 50, w: 32, h: 56 }, label: `Talk to ${PEOPLE[n.id].name}`, ready: true, near, colour: CREAM, use: () => this.talkTo(n.id) };
       const hs = this.hotspotAt(x, y);
-      if (hs && HOTSPOT_LABEL[hs.kind]) return { rect: hs.rect, label: HOTSPOT_LABEL[hs.kind]!, ready: true, near, colour: CREAM, use: () => this.useHotspot(hs) };
+      if (hs && HOTSPOT_LABEL[hs.kind]) return { rect: hs.rect, label: hs.kind === 'bench' ? (this.map.id === 'home' ? 'Decorate your cottage' : 'Decorate your garden') : HOTSPOT_LABEL[hs.kind]!, ready: true, near, colour: CREAM, use: () => this.useHotspot(hs) };
     }
     if (only === 'things') return undefined;
     const tile = this.fieldTileAt(x, y);
@@ -976,6 +983,7 @@ export class WorldScene extends Phaser.Scene {
       case 'ship': return this.ship();
       case 'shop': return this.openShop();
       case 'sleep': return this.askSleep();
+      case 'bench': return this.decor.open();
       case 'note': {
         const lines = this.state.weather === 'rain' && h.rainLines ? h.rainLines : h.lines ?? [];
         return this.toast(lines.join(' '));
@@ -1043,10 +1051,79 @@ export class WorldScene extends Phaser.Scene {
     return items.length ? items.join(', ') : 'empty';
   }
 
+  // ---------- flower planters ----------
+
+  /** The two planter boxes by her door, with whatever is growing in them. */
+  private drawPlanters() {
+    this.planterArt.forEach((o) => o.destroy());
+    this.planterArt = [];
+    PLANTER_AT.forEach((at, box) => {
+      this.planterArt.push(this.add.image(at.x, at.y, 'planter', 'planter').setOrigin(0.5, 1).setDepth(at.y));
+      slotsOf(box).forEach((i, j) => {
+        const b = this.state.planters[i];
+        if (!b) return;
+        const st = stageOf(b, this.state.day);
+        const frame = st === 'bloom' ? `bloom_${b.kind === 'sunny' ? 'daisy' : b.kind}` : st;
+        this.planterArt.push(this.add.image(at.x + (j ? 9 : -9), at.y - 20, 'planter', frame).setOrigin(0.5, 1).setDepth(at.y + 0.1));
+      });
+    });
+  }
+
+  private planterAt(x: number, y: number): number | undefined {
+    if (this.map.id !== 'outdoors' || !isBuilt(this.state, 'flowerboxes')) return undefined;
+    const i = PLANTER_AT.findIndex((_, box) => inRect(planterRect(box), x, y));
+    return i < 0 ? undefined : i;
+  }
+
+  private planterLabel(box: number) {
+    const st = boxState(this.state, box);
+    return st === 'empty' ? 'Plant flowers' : st === 'bloom' ? 'Your flowers' : 'Look at your flowers';
+  }
+
+  private usePlanter(box: number) {
+    const st = boxState(this.state, box);
+    const b = this.state.planters[slotsOf(box)[0]] ?? this.state.planters[slotsOf(box)[1]];
+    if (st === 'growing' && b) {
+      const n = daysToBloom(this.state, box);
+      return this.toast(`Your ${FLOWERS[b.kind].plural} are coming along. They'll bloom ${n <= 1 ? 'tomorrow' : `in ${n} days`}. No watering needed.`);
+    }
+    const choose = () => this.dialog({
+      title: 'Plant flowers',
+      body: `Which flowers would you like in this box? ${FLOWER_PRICE * SLOTS_PER_PLANTER}g for a pair. They bloom in ${BLOOM_DAYS} days and never wilt.`,
+      options: [
+        ...FLOWER_ORDER.map((k, i) => ({ label: FLOWERS[k].name, key: String(i + 1), onPick: () => {
+          if (!plantBox(this.state, box, k)) return this.toast(`You need ${FLOWER_PRICE * SLOTS_PER_PLANTER}g for a pair of ${FLOWERS[k].plural}.`);
+          Audio.get(this.game).sfx('plant', 0.6);
+          this.drawPlanters();
+          this.toast(`You plant ${FLOWERS[k].plural}. They'll bloom in ${BLOOM_DAYS} days.`);
+          this.changed();
+        } })),
+        { label: 'Not now', key: 'ESC' },
+      ],
+    });
+    if (st === 'empty') return choose();
+    this.dialog({
+      title: 'Your flowers',
+      body: `Your ${b ? FLOWERS[b.kind].plural : 'flowers'} are in full bloom.`,
+      options: [
+        { label: 'Pick a posy (they grow back)', key: '1', onPick: () => {
+          pickBox(this.state, box);
+          Audio.get(this.game).sfx('harvest', 0.6);
+          this.drawPlanters();
+          this.toast('You pick a little posy. Lovely as a gift, and the flowers will be back in a couple of days.');
+          this.changed();
+        } },
+        { label: 'Plant something else', key: '2', onPick: () => this.time.delayedCall(200, choose) },
+        { label: 'Leave them be', key: 'ESC' },
+      ],
+    });
+  }
+
   private petApollo() {
     const dog = this.apollo;
     if (!dog) return;
     this.state.pettedApolloToday = true;
+    this.apolloPet?.petted();
     for (let i = 0; i < 3; i++) {
       const h = this.add.image(dog.x + (i - 1) * 6, dog.y - 22, 'glow').setScale(0.08).setTint(0xff7090).setDepth(7000).setBlendMode(Phaser.BlendModes.ADD);
       this.tweens.add({ targets: h, y: h.y - 18, alpha: 0, duration: 900, delay: i * 120, onComplete: () => h.destroy() });
@@ -1315,7 +1392,7 @@ export class WorldScene extends Phaser.Scene {
         'Neighbours: walk up and press E to chat. Give them crops as gifts to grow your friendship.',
         'Esc, then People, shows everyone you have met and their hearts.',
         'Wander off the paths: there are places to find all around the valley (Esc, then Places).',
-        'Decorate: Esc, then Decorate, inside your cottage or out in your garden. E or click places, Q puts away, Esc stops.',
+        'Decorate: use the workbench in your cottage (or the one in your garden). E or click places, Q puts away, Esc stops.',
         'Family: once you are married, your husband may ask about a little one. There is never any rush.',
         'Esc opens the menu to save, load or go back to the title screen.',
         'Music: press M to turn sound on or off.',
@@ -1339,7 +1416,6 @@ export class WorldScene extends Phaser.Scene {
         { label: 'People', key: '1', onPick: () => this.time.delayedCall(200, () => this.peoplePage()) },
         { label: 'Calendar', key: '8', onPick: () => this.time.delayedCall(200, () => this.calendar()) },
         { label: 'Places', key: '9', onPick: () => this.time.delayedCall(200, () => this.placesPage()) },
-        ...(this.decor.where() ? [{ label: this.map.id === 'home' ? 'Decorate your cottage' : 'Decorate your garden', key: 'D', onPick: () => this.time.delayedCall(200, () => this.decor.open()) }] : []),
         { label: 'Save game', key: '2', onPick: () => { this.persist(); this.toast(`Saved to slot ${slot}.`); } },
         { label: 'Load game', key: '3', onPick: () => this.time.delayedCall(200, () => this.loadMenu()) },
         { label: muted ? 'Turn sound on' : 'Turn sound off', key: '4', onPick: () => Audio.get(this.game).toggleMute() },
