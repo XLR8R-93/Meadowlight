@@ -40,9 +40,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('tool_icons', A + 'tool_icons.png', { frameWidth: 48, frameHeight: 48 });
     this.load.image('crops', A + 'crops.png');
     this.load.image('forage', A + 'forage.png');
-    this.load.image('house_home', A + 'house_home.png');
-    this.load.image('house_shop', A + 'house_shop.png');
-    for (const a of ['decor', 'village', 'interior']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
+    for (const h of ['home', 'shop', 'bram', 'ivy', 'rosa', 'tobias', 'mill']) this.load.image(`house_${h}`, A + `house_${h}.png`);
+    for (const a of ['decor', 'village', 'interior', 'extra']) this.load.atlas(a, A + `${a}.png`, A + `${a}.json`);
     // Autumn and winter copies of the trees, same layout as decor.
     for (const season of ['autumn', 'winter']) this.load.atlas(`decor_${season}`, A + `decor_${season}.png`, A + 'decor.json');
     for (const m of [...MUSIC, ...AMBIENCE]) this.load.audio(m, A + `audio/${m}.mp3`);

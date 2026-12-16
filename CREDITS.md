@@ -31,9 +31,9 @@ Meadowlight's code is original. All art and sound comes from free, openly licens
 - **[LPC] Flowers / Plants / Fungi / Wood** (also the wild finds: berries, mushrooms, nuts, flowers) by bluecarrot16 and others. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-flowers-plants-fungi-wood
 - **[LPC] Hand Tools** (hoe and watering can) by bluecarrot16, Pierre Vigier, Tuomo Untinen, Johannes Sjölund (wulax) and Inboxninja. CC-BY-SA 3.0. https://opengameart.org/content/lpc-hand-tools
 - **LPC style farm animals** (hens and cow) by Daniel Eddeland (daneeklu), commissioned by tebruno99. CC-BY 3.0 / GPL 2.0. https://opengameart.org/content/lpc-style-farm-animals
-- **[LPC] Farm** (chicken coop and cow shed) by bluecarrot16, Wolthera van Hövell tot Westerflier (TheraHedwig) and Ivan Voirol, commissioned by Rupil. CC-BY 4.0. https://opengameart.org/content/lpc-farm
+- **[LPC] Farm** (chicken coop, cow shed, beehives, haystack and mill wheel) by bluecarrot16, Wolthera van Hövell tot Westerflier (TheraHedwig) and Ivan Voirol, commissioned by Rupil. CC-BY 4.0. https://opengameart.org/content/lpc-farm
 - Egg and milk icons were drawn for Meadowlight.
-- **[LPC] Medieval Village Decorations** by bluecarrot16 and others. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-medieval-village-decorations
+- **[LPC] Medieval Village Decorations** (market stalls, shelters, well, wheelbarrow, logs) by bluecarrot16 and others. CC-BY-SA 3.0 / GPL 3.0. https://opengameart.org/content/lpc-medieval-village-decorations
 
 ## Characters (the player and Rosa)
 Built from the Universal LPC Spritesheet Character Generator layers (body, heads, eyes, hair, boots, skirt, shirt, apron).

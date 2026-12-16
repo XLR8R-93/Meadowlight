@@ -54,6 +54,15 @@ const OAK_CLEARING: Spot = { map: 'outdoors', x: 1112, y: 1010, face: 'left' };
 const POND_EDGE: Spot = { map: 'outdoors', x: 312, y: 752, face: 'left' };
 const FOUNTAIN: Spot = { map: 'outdoors', x: 1236, y: 452, face: 'right' };
 const MEADOW_FLOWERS: Spot = { map: 'outdoors', x: 620, y: 600, face: 'down' };
+const IVY_GARDEN: Spot = { map: 'outdoors', x: 1560, y: 420, face: 'right' };
+const LAKE_PIER: Spot = { map: 'outdoors', x: 2064, y: 1222, face: 'left' };
+// At home, inside their own cottages
+const AT_HOME: Record<NpcId, Spot> = {
+  bram: { map: 'bram_home', x: 196, y: 176, face: 'left' },
+  ivy: { map: 'ivy_home', x: 112, y: 200, face: 'right' },
+  tobias: { map: 'tobias_home', x: 200, y: 150, face: 'left' },
+  rosa: { map: 'rosa_home', x: 176, y: 140, face: 'down' },
+};
 // Inside Rosa's shop
 const SHOP_LEFT: Spot = { map: 'shop', x: 56, y: 190, face: 'right' };
 const SHOP_RIGHT: Spot = { map: 'shop', x: 236, y: 184, face: 'left' };
@@ -62,12 +71,12 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
   bram: {
     id: 'bram',
     name: 'Bram',
-    about: 'Woodworker. Lives in the cottage east of the square.',
+    about: 'Woodworker. Lives in the stone cottage east of the square.',
     suitor: true,
     sprite: 'bram',
     loves: ['pumpkin', 'corn', 'hazelnuts'],
     likes: ['carrot', 'squash', 'leek', 'pinecone', 'raspberries'],
-    where: (day, weather) => (day === 1 ? null : weather === 'rain' ? SHOP_RIGHT : day % 3 === 0 ? OAK_CLEARING : BRAM_YARD),
+    where: (day, weather) => (day === 1 ? null : weather === 'rain' ? (day % 2 === 0 ? SHOP_RIGHT : AT_HOME.bram) : day % 3 === 0 ? OAK_CLEARING : BRAM_YARD),
     chats: [
       [
         "Oh! You must be the one who took on the old farm. I'm Bram.",
@@ -164,12 +173,12 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
   ivy: {
     id: 'ivy',
     name: 'Ivy',
-    about: 'Grows and sells flowers. Knows everyone in the village.',
+    about: 'Grows and sells flowers. Lives in the pink cottage by the mill path.',
     suitor: false,
     sprite: 'ivy',
     loves: ['carrot', 'melon', 'posy', 'bluebells', 'snowdrops'],
     likes: ['turnip', 'radish', 'tomato', 'sunflower'],
-    where: (day, weather) => (weather === 'rain' ? SHOP_LEFT : day % 2 === 0 ? MEADOW_FLOWERS : FOUNTAIN),
+    where: (day, weather) => (weather === 'rain' ? (day % 2 === 0 ? AT_HOME.ivy : SHOP_LEFT) : day % 4 === 3 ? IVY_GARDEN : day % 2 === 0 ? MEADOW_FLOWERS : FOUNTAIN),
     chats: [
       ["Hi! I'm Ivy. I do the flowers around here. Welcome to Meadowlight!", 'If you ever need gossip, I have plenty. Mostly about Bram.', 'The daisies by the fountain open earliest. I check on them every morning.'],
       ['Rosa says your turnips are the best she has seen in years. High praise!', 'I pressed some violets for you. Well, I meant to. They are still in my book.', 'Bram asked me what flowers you like. I did not tell him. Yet.'],
@@ -182,12 +191,12 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
   tobias: {
     id: 'tobias',
     name: 'Tobias',
-    about: 'Retired fisherman. Can usually be found by the pond.',
+    about: 'Retired fisherman. Lives in the hut by Stillwater lake.',
     suitor: false,
     sprite: 'tobias',
     loves: ['turnip', 'parsnip', 'chanterelles'],
     likes: ['pumpkin', 'beet', 'cabbage', 'morels', 'winter_caps'],
-    where: () => POND_EDGE,
+    where: (day, weather) => (weather === 'rain' ? AT_HOME.tobias : day % 2 === 1 ? LAKE_PIER : POND_EDGE),
     chats: [
       ['Hm? Oh, hello. Tobias. Mind the reeds, they are shy.', "I don't fish any more. I just sit where the fish used to tease me.", 'The pond is quiet today. Good. Quiet is good.'],
       ['The old farmer who lived there grew the best turnips. I think you might beat him.', 'A heron came by this morning. We had a nice long stare at each other.', "Sit if you like. The bench doesn't mind."],
@@ -200,12 +209,12 @@ export const PEOPLE: Record<NpcId, PersonDef> = {
   rosa: {
     id: 'rosa',
     name: 'Rosa',
-    about: 'Runs the general store. Sells seeds, gives advice.',
+    about: 'Runs the general store. Lives across the bridge, and rests every seventh day.',
     suitor: false,
     sprite: 'rosa',
     loves: ['pumpkin', 'tomato', 'raspberries', 'rosehips'],
     likes: ['turnip', 'carrot', 'cabbage', 'garlic'],
-    where: () => ({ map: 'shop', x: 128, y: 122, face: 'down' }),
+    where: (day) => (day % 7 === 0 ? AT_HOME.rosa : { map: 'shop', x: 128, y: 122, face: 'down' }),
     chats: [
       ['Seeds are fresh this morning, dear.', 'Pumpkins love patience. And a little rain.'],
       ['Give that lovely Apollo a scratch behind the ears for me.', 'You are settling in beautifully, you know.'],
@@ -253,7 +262,11 @@ export function whereText(id: NpcId, day: number, weather: Weather, romance?: Ro
   if (!spot) return 'away';
   if (festivalOn(day)) return 'at the festival in the square';
   if (spot === OAK_CLEARING) return 'by the old oak';
-  if (spot === BRAM_YARD) return 'at the east cottage';
+  if (spot === BRAM_YARD) return 'outside his cottage';
+  if (spot === AT_HOME[id]) return id === 'bram' || id === 'tobias' ? 'at his cottage' : 'at her cottage';
+  if (spot === IVY_GARDEN) return 'in her flower garden';
+  if (spot === LAKE_PIER) return 'on the lake pier';
+  if (spot === POND_EDGE) return 'by the pond';
   if (spot.map === 'shop') return "in Rosa's shop";
   return 'in the village';
 }

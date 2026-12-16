@@ -1,8 +1,9 @@
 import { MapId } from '../state/GameState';
 
 export interface Rect { x: number; y: number; w: number; h: number }
-export type Ground = 'grass' | 'path' | 'water' | 'field';
-export type Atlas = 'decor' | 'village' | 'interior' | 'house_home' | 'house_shop' | 'fence';
+export type Ground = 'grass' | 'path' | 'water' | 'field' | 'bridge';
+export type HouseAtlas = 'house_home' | 'house_shop' | 'house_bram' | 'house_ivy' | 'house_rosa' | 'house_tobias' | 'house_mill';
+export type Atlas = 'decor' | 'village' | 'interior' | 'extra' | 'fence' | HouseAtlas;
 export type Glow = 'lantern' | 'window' | 'fire' | 'lamp';
 export type Face = 'up' | 'down' | 'left' | 'right';
 
@@ -46,7 +47,7 @@ export interface MapDef {
   outdoor: boolean;
   ground?: Ground[][];
   /** Interior rooms: wall rows at the top, then floor. */
-  room?: { wallRows: number; exit: { tx: number } };
+  room?: { wallRows: number; exit: { tx: number }; wallTint?: number; floorTint?: number };
   props: Prop[];
   hotspots: Hotspot[];
   solids: Rect[];

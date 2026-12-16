@@ -15,7 +15,8 @@ import { NpcId, PEOPLE, PEOPLE_ORDER, spotFor } from '../data/people';
 import { ITEM_ORDER, itemName, withArticle } from '../data/items';
 import { ensureForage, pickForage } from '../systems/forage';
 import { BUILDS, BUILD_ORDER, BuildId, canOrder, collectEggs, eggsWaiting, isBuilt, milk, order, pet } from '../systems/ranch';
-import { COOP_AT, SHED_AT } from '../world/outdoors';
+import { COOP_AT, PLACES, SHED_AT } from '../world/outdoors';
+import { discover, exploreHint } from '../systems/places';
 import { answer, isWeddingDay, marry, openQuestion } from '../systems/romance';
 import { MAX_HEARTS, canGift, cropName, friend, stage, giveGift, hearts, talk } from '../systems/people';
 import { getMap } from '../world/maps';
@@ -192,7 +193,9 @@ export class WorldScene extends Phaser.Scene {
       for (let y = 0; y < m.h; y++)
         for (let x = 0; x < m.w; x++) {
           const frame = y >= wallRows ? 'floor' : ['wall_top', 'wall_mid', 'wall_base'][Math.min(y, 2)];
-          this.add.image(x * TILE, y * TILE, 'interior', frame).setOrigin(0).setDepth(0);
+          const img = this.add.image(x * TILE, y * TILE, 'interior', frame).setOrigin(0).setDepth(0);
+          const tint = y >= wallRows ? m.room.floorTint : m.room.wallTint;
+          if (tint !== undefined) img.setTint(tint);
         }
       // a soft shadow line where wall meets floor
       this.add.rectangle(0, wallRows * TILE, m.w * TILE, 4, 0x000000, 0.18).setOrigin(0).setDepth(1);
@@ -201,7 +204,7 @@ export class WorldScene extends Phaser.Scene {
     const g = m.ground!;
     const is = (kind: string) => (x: number, y: number) => (dx: number, dy: number) => {
       const v = g[y + dy]?.[x + dx];
-      return v === undefined ? true : v === kind;
+      return v === undefined ? true : v === kind || (v === 'bridge' && kind !== 'field');
     };
     for (let y = 0; y < m.h; y++)
       for (let x = 0; x < m.w; x++) {
@@ -215,11 +218,12 @@ export class WorldScene extends Phaser.Scene {
           const [c, r] = lpcPiece(is('path')(x, y), v);
           this.add.image(x * TILE, y * TILE, 'terrain', `path-${c}-${r}`).setOrigin(0).setDepth(0.5);
         }
-        if (k === 'water') {
+        if (k === 'water' || k === 'bridge') {
           const [c, r] = lpcPiece(is('water')(x, y), v);
           const piece = r === 5 ? `water-2-5` : `water-${c}-${r}`;
           this.add.image(x * TILE, y * TILE, 'terrain', piece).setOrigin(0).setDepth(0.5);
         }
+        if (k === 'bridge') this.add.image(x * TILE, y * TILE, 'extra', 'planks_v').setOrigin(0).setDepth(0.6);
       }
   }
 
@@ -227,7 +231,7 @@ export class WorldScene extends Phaser.Scene {
     const winter = this.map.outdoor && this.season === 'Winter';
     for (const p of this.map.props) {
       if (winter && p.atlas === 'decor' && /flower/.test(p.frame ?? '')) continue;
-      const img = p.atlas === 'house_home' || p.atlas === 'house_shop'
+      const img = p.atlas.startsWith('house_')
         ? this.add.image(p.x, p.y, p.atlas)
         : this.add.image(p.x, p.y, this.seasonAtlas(p.atlas), p.frame);
       img.setOrigin(0.5, 1).setDepth(p.flat ? 1 : p.depth ?? p.y);
@@ -367,7 +371,7 @@ export class WorldScene extends Phaser.Scene {
     for (const z of this.map.musicZones ?? []) if (inRect(z.rect, f.x, f.y)) music = z.music;
     a.playMusic(music);
     if (this.map.outdoor) a.setAmbience(rain ? { rain: 0.5 } : { forest_ambience: 0.22 });
-    else a.setAmbience({ ...(this.map.id === 'home' ? { fire: 0.3 } : {}), ...(rain ? { rain: 0.14 } : {}) });
+    else a.setAmbience({ ...(this.map.props.some((p) => p.frame === 'fire1') ? { fire: 0.3 } : {}), ...(rain ? { rain: 0.14 } : {}) });
   }
 
   private setupInput() {
@@ -426,6 +430,7 @@ export class WorldScene extends Phaser.Scene {
     this.updatePeople();
     this.updateCursor();
     this.checkDoors();
+    this.checkPlaces();
     this.updateAudio();
   }
 
@@ -719,6 +724,29 @@ export class WorldScene extends Phaser.Scene {
     }));
   }
 
+  /** The first time she walks into a named place, it goes in her list of places found. */
+  private checkPlaces() {
+    if (this.titleMode || this.map.id !== 'outdoors' || this.game.loop.frame % 15 !== 0) return;
+    const f = this.feet();
+    const p = discover(this.state, f.x, f.y);
+    if (!p) return;
+    Audio.get(this.game).sfx('harvest', 0.4);
+    this.toast(`New place found: ${p.name} (${this.state.places.length} of ${PLACES.length})`);
+    this.changed();
+  }
+
+  private placesPage() {
+    const found = PLACES.filter((p) => this.state.places.includes(p.id));
+    const hint = exploreHint(this.state);
+    const body = [
+      `You have found ${found.length} of ${PLACES.length} places around the valley.`,
+      '',
+      ...PLACES.map((p) => (this.state.places.includes(p.id) ? `  ${p.name}` : '  ???')),
+      ...(hint ? ['', `Hint: ${hint}.`] : ['', 'You have found every place. What a lovely valley!']),
+    ];
+    this.dialog({ title: 'Places', body: body.join('\n'), options: [{ label: 'Close', key: 'E' }] });
+  }
+
   private peoplePage() {
     const lines = PEOPLE_ORDER.map((id) => {
       const p = PEOPLE[id], f = friend(this.state, id);
@@ -905,8 +933,6 @@ export class WorldScene extends Phaser.Scene {
       case 'shop': return this.openShop();
       case 'sleep': return this.askSleep();
       case 'note': {
-        if (h.id === 'cottage-door' && this.state.day > 1)
-          return this.toast("Bram's workshop. Sawdust and the smell of pine drift from the door.");
         const lines = this.state.weather === 'rain' && h.rainLines ? h.rainLines : h.lines ?? [];
         return this.toast(lines.join(' '));
       }
@@ -1095,7 +1121,9 @@ export class WorldScene extends Phaser.Scene {
     });
     let hello = '"Anything else, dear?"';
     const away = spotFor('rosa', this.state.day, this.state.weather, this.state.family.romance)?.map !== 'shop';
-    if (away) hello = 'A note on the counter: "At the festival! Take what you need and leave the coins in the jar. - Rosa"';
+    if (away) hello = festivalOn(this.state.day)
+      ? 'A note on the counter: "At the festival! Take what you need and leave the coins in the jar. - Rosa"'
+      : 'A note on the counter: "Resting at home today. Take what you need and leave the coins in the jar. - Rosa"';
     else if (greet) {
       const r = talk(this.state, 'rosa');
       hello = `"${r.lines.join(' ')}"  ${this.heartRow('rosa')}`;
@@ -1173,6 +1201,7 @@ export class WorldScene extends Phaser.Scene {
         'Rosa sells seeds in the village. Your bed ends the day.',
         'Neighbours: walk up and press E to chat. Give them crops as gifts to grow your friendship.',
         'Esc, then People, shows everyone you have met and their hearts.',
+        'Wander off the paths: there are places to find all around the valley (Esc, then Places).',
         'Esc opens the menu to save, load or go back to the title screen.',
         'Music: press M to turn sound on or off.',
         '',
@@ -1194,6 +1223,7 @@ export class WorldScene extends Phaser.Scene {
       options: [
         { label: 'People', key: '1', onPick: () => this.time.delayedCall(200, () => this.peoplePage()) },
         { label: 'Calendar', key: '8', onPick: () => this.time.delayedCall(200, () => this.calendar()) },
+        { label: 'Places', key: '9', onPick: () => this.time.delayedCall(200, () => this.placesPage()) },
         { label: 'Save game', key: '2', onPick: () => { this.persist(); this.toast(`Saved to slot ${slot}.`); } },
         { label: 'Load game', key: '3', onPick: () => this.time.delayedCall(200, () => this.loadMenu()) },
         { label: muted ? 'Turn sound on' : 'Turn sound off', key: '4', onPick: () => Audio.get(this.game).toggleMute() },

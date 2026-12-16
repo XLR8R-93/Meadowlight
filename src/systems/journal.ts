@@ -1,3 +1,4 @@
+import { exploreHint } from './places';
 import { CROP_ORDER } from '../data/crops';
 import { ITEM_ORDER } from '../data/items';
 import { GameState } from '../state/GameState';
@@ -44,7 +45,11 @@ export function goals(s: GameState): string[] {
   // Bedtime always comes last: it is the end of the day.
   const bed = farmGoals === 0 ? 'All done! Go to bed whenever you like' : undefined;
   const room = Math.max(0, 3 - (event ? 1 : 0) - (social ? 1 : 0) - (bed ? 1 : 0));
-  return [event, ...out.slice(0, room), social, bed].filter((g): g is string => !!g).slice(0, 3);
+  const list = [event, ...out.slice(0, room), social, bed].filter((g): g is string => !!g).slice(0, 3);
+  // When there is room, a gentle nudge to go exploring (never on her very first day).
+  const explore = s.day >= 2 ? exploreHint(s) : undefined;
+  if (explore && list.length < 3) list.splice(bed ? list.length - 1 : list.length, 0, explore);
+  return list;
 }
 
 /** Festivals: join today's, or a heads-up the day before. */

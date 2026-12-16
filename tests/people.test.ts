@@ -52,7 +52,7 @@ describe('friendship', () => {
     delete old.family;
     m.set('k', JSON.stringify(old));
     const s = load(store, 'k')!;
-    expect(s.version).toBe(5);
+    expect(s.version).toBe(6);
     expect(s.friends).toEqual({});
     expect(s.family.children).toEqual([]);
     save(s, store, 'k');
@@ -67,7 +67,7 @@ describe('journal nudges', () => {
     s.day = 2;
     const g = goals(s);
     expect(g.length).toBeLessThanOrEqual(3);
-    expect(g.at(-1)).toMatch(/Meet Bram at the east cottage/);
+    expect(g.at(-1)).toMatch(/Meet Bram outside his cottage/);
     s.weather = 'rain';
     expect(goals(s).at(-1)).toMatch(/Rosa's shop/);
     talk(s, 'bram', first);

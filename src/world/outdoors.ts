@@ -1,9 +1,9 @@
 import { TILE } from '../config';
 import { prop, rng } from './props';
-import { Ground, Hotspot, MapDef, Prop, Rect } from './types';
+import { Ground, Hotspot, HouseAtlas, MapDef, Prop, Rect } from './types';
 
-export const W = 50;
-export const H = 36;
+export const W = 76;
+export const H = 50;
 const T = TILE;
 const tiles = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h });
 const px = (r: Rect): Rect => ({ x: r.x * T, y: r.y * T, w: r.w * T, h: r.h * T });
@@ -12,6 +12,15 @@ const grow = (r: Rect, m: number): Rect => ({ x: r.x - m, y: r.y - m, w: r.w + 2
 
 export const FIELD = tiles(13, 9, 10, 7);
 export const POND = tiles(3, 21, 6, 5);
+/** The stream runs down from the north past the mill, under the bridge and into the lake. */
+export const RIVER = tiles(58, 0, 2, 33);
+export const LAKE = tiles(57, 33, 13, 8);
+/** Wooden planks over water: the bridge on the road, and Tobias's pier. */
+const BRIDGES: Rect[] = [tiles(58, 17, 2, 2), tiles(63, 37, 7, 2)];
+export const ORCHARD = tiles(4, 37, 18, 9);
+const HOLLOW = tiles(38, 36, 8, 4);
+const MEADOW = tiles(16, 24, 9, 9);
+const LOOKOUT = tiles(64, 3, 9, 3);
 const PATHS: Rect[] = [
   tiles(7, 9, 2, 10), // from her door
   tiles(9, 11, 3, 2), // to the field gate
@@ -21,11 +30,38 @@ const PATHS: Rect[] = [
   tiles(36, 12, 11, 5), // village square
   tiles(31, 19, 2, 10), // into the grove
   tiles(28, 28, 9, 5), // the grove clearing
+  tiles(46, 17, 27, 2), // the road on east, over the bridge
+  tiles(50, 11, 2, 6), // to Ivy's cottage
+  tiles(54, 7, 2, 10), // up to the mill
+  tiles(63, 13, 2, 4), // to Rosa's house
+  tiles(68, 6, 2, 11), // up the hill to the lookout
+  LOOKOUT,
+  tiles(71, 19, 2, 19), // down to Tobias's hut and the lake
+  tiles(70, 37, 1, 2), // onto the pier
+  tiles(12, 19, 2, 19), // south to the orchard
+  tiles(9, 37, 8, 2), // the orchard gate
+  tiles(37, 30, 5, 2), tiles(40, 32, 2, 4), // a little trail east from the old oak...
+  tiles(39, 37, 6, 2), // ...to a hidden hollow
 ];
-const FOREST = tiles(26, 20, 23, 16);
+const FOREST = tiles(26, 20, 31, 27);
+
+/** Named places around the valley. She finds each one by walking into it. */
+export interface Place { id: string; name: string; rect: Rect; hint: string }
+export const PLACES: Place[] = [
+  { id: 'square', name: 'The village square', rect: tiles(35, 10, 13, 8), hint: 'Walk east along the road to the village square' },
+  { id: 'pond', name: 'Willow pond', rect: grow(POND, 2), hint: 'Find the pond south-west of your farm' },
+  { id: 'grove', name: 'The old oak grove', rect: tiles(27, 26, 11, 8), hint: 'Follow the signpost south to the old oak' },
+  { id: 'meadow', name: 'The bee meadow', rect: MEADOW, hint: 'Look for beehives in the wildflower meadow south of the road' },
+  { id: 'orchard', name: 'The old orchard', rect: ORCHARD, hint: 'Take the little path south of the road to the orchard' },
+  { id: 'bridge', name: 'Millbrook bridge', rect: tiles(57, 16, 4, 4), hint: 'Cross the stream at the east end of the village' },
+  { id: 'mill', name: 'The old mill', rect: tiles(52, 2, 9, 8), hint: 'Follow the stream north to the old mill' },
+  { id: 'lookout', name: 'Hilltop lookout', rect: tiles(63, 2, 11, 5), hint: 'Climb the hill path past the bridge for the view' },
+  { id: 'lake', name: 'Stillwater lake', rect: tiles(57, 32, 17, 10), hint: 'Follow the path south past the bridge to the lake' },
+  { id: 'hollow', name: 'Bluebell hollow', rect: grow(HOLLOW, 1), hint: 'A trail leads east from the old oak. Where does it go?' },
+];
 
 /** House sprites are 136 x 186 with the door 60px from their left edge. */
-function house(atlas: 'house_home' | 'house_shop', left: number, top: number): { prop: Prop; door: Rect } {
+function house(atlas: HouseAtlas, left: number, top: number): { prop: Prop; door: Rect } {
   const p: Prop = {
     atlas, x: left + 68, y: top + 186,
     solid: { x: left + 4, y: top + 96, w: 112, h: 84 },
@@ -65,8 +101,20 @@ export const FARMYARD: Rect = { x: 770, y: 96, w: 290, h: 400 };
 export const COOP_AT = { x: 880, y: 290 };
 export const SHED_AT = { x: 975, y: 476 };
 
-export const HOME_DOOR_OUT = { x: 252, y: 304 };
-export const SHOP_DOOR_OUT = { x: 1212, y: 368 };
+/** Each house: its sprite, top-left corner and the room inside. Step-out spots are just below the door. */
+export const HOUSES = {
+  home: { atlas: 'house_home', left: 192, top: 96 },
+  shop: { atlas: 'house_shop', left: 1152, top: 160 },
+  bram_home: { atlas: 'house_bram', left: 1376, top: 160 },
+  ivy_home: { atlas: 'house_ivy', left: 1568, top: 180 },
+  rosa_home: { atlas: 'house_rosa', left: 1984, top: 224 },
+  tobias_home: { atlas: 'house_tobias', left: 2240, top: 880 },
+} as const;
+export type HouseId = keyof typeof HOUSES;
+export const doorOut = (id: HouseId) => ({ x: HOUSES[id].left + 60, y: HOUSES[id].top + 208 });
+export const HOME_DOOR_OUT = doorOut('home');
+export const SHOP_DOOR_OUT = doorOut('shop');
+const MILL = { left: 1696, top: 40 };
 
 export function buildOutdoors(): MapDef {
   const ground: Ground[][] = [];
@@ -76,7 +124,8 @@ export function buildOutdoors(): MapDef {
       let g: Ground = 'grass';
       if (PATHS.some((r) => inside(r, x, y))) g = 'path';
       if (inside(FIELD, x, y)) g = 'field';
-      if (inside(POND, x, y)) g = 'water';
+      if (inside(POND, x, y) || inside(RIVER, x, y) || inside(LAKE, x, y)) g = 'water';
+      if (BRIDGES.some((r) => inside(r, x, y))) g = 'bridge';
       row.push(g);
     }
     ground.push(row);
@@ -87,19 +136,29 @@ export function buildOutdoors(): MapDef {
   const solids: Rect[] = [
     { x: -40, y: 0, w: 72, h: H * T }, { x: W * T - 32, y: 0, w: 72, h: H * T },
     { x: 0, y: -40, w: W * T, h: 100 }, { x: 0, y: H * T - 48, w: W * T, h: 88 },
-    px(POND),
   ];
+  // Water is solid, row by row, except where planks cross it.
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; ) {
+      if (ground[y][x] !== 'water') { x++; continue; }
+      let e = x;
+      while (e < W && ground[y][e] === 'water') e++;
+      solids.push({ x: x * T, y: y * T, w: (e - x) * T, h: T });
+      x = e;
+    }
 
   // Buildings
-  const home = house('house_home', 192, 96);
-  const shop = house('house_shop', 1152, 160);
-  const cottage = house('house_home', 1376, 160);
-  props.push(home.prop, shop.prop, cottage.prop);
-  hotspots.push(
-    { kind: 'door', auto: true, rect: home.door, target: { map: 'home', x: 144, y: 226, face: 'up' } },
-    { kind: 'door', auto: true, rect: shop.door, target: { map: 'shop', x: 144, y: 226, face: 'up' } },
-    { kind: 'note', id: 'cottage-door', rect: { ...cottage.door, y: cottage.door.y - 6, h: 30 }, lines: ['The door is locked. A note is pinned to it:', '"Out gathering wood. Back soon. - B."'] },
-  );
+  for (const [id, h] of Object.entries(HOUSES)) {
+    const b = house(h.atlas, h.left, h.top);
+    props.push(b.prop);
+    hotspots.push({ kind: 'door', auto: true, rect: b.door, target: { map: id as HouseId, x: 144, y: 226, face: 'up' } });
+  }
+  // The old mill: its door is shut, but the wheel still turns.
+  const mill = house('house_mill', MILL.left, MILL.top);
+  props.push(mill.prop);
+  hotspots.push({ kind: 'note', rect: { ...mill.door, y: mill.door.y - 6, h: 30 },
+    lines: ['The old mill. The miller retired years ago, but the wheel still turns, just for the joy of it.'],
+    rainLines: ['The stream is running fast with rain. The mill wheel spins and splashes.'] });
 
   // The farm
   const add = (p: Prop, lines?: string[], rainLines?: string[]) => {
@@ -129,6 +188,85 @@ export function buildOutdoors(): MapDef {
   add(prop('village', 'bench', 41 * T + 16, 13 * T - 2));
   add(prop('village', 'cart', 47 * T, 15 * T));
   add(prop('village', 'signpost', 29 * T + 16, 20 * T + 8), ['East: Meadowlight village.', 'South: the old oak grove.']);
+  add(prop('village', 'signpost', 14 * T + 16, 20 * T + 8), ['South: the old orchard.', 'Help yourself to anything that falls.']);
+  add(prop('village', 'signpost', 66 * T + 16, 16 * T + 8), ['North: the hilltop lookout.', 'South: Stillwater lake.']);
+  add(prop('village', 'lamp_post', 52 * T + 16, 16 * T + 10, { glows: [{ kind: 'lantern', x: 52 * T + 16, y: 16 * T - 92 }] }));
+  add(prop('village', 'lamp_post', 62 * T, 16 * T + 10, { glows: [{ kind: 'lantern', x: 62 * T, y: 16 * T - 92 }] }));
+  add(prop('village', 'lamp_post', 70 * T + 16, 20 * T + 10, { glows: [{ kind: 'lantern', x: 70 * T + 16, y: 20 * T - 92 }] }));
+
+  // Market stalls by the road, waiting for market day
+  add(prop('extra', 'stall_orange', 1632, 760, { solid: { x: 1602, y: 700, w: 60, h: 54 } }),
+    ["Ivy's flower stall. A bucket of tulips waits for market day."]);
+  add(prop('extra', 'stall_blue', 1728, 760, { solid: { x: 1698, y: 700, w: 60, h: 54 } }),
+    ['A cloth stall. Someone has left a half-knitted scarf folded on the counter.']);
+
+  // Ivy's garden: flowers all along the front of her cottage, and her covered well
+  for (const [fx, f] of [[1578, 'flower1'], [1592, 'flower2'], [1690, 'flower3'], [1706, 'flower1'], [1722, 'flower2']] as const)
+    add(prop('decor', f, fx, 392, { solid: undefined }));
+  add(prop('decor', 'sunflower', 1548, 360, { solid: undefined }));
+  add(prop('extra', 'well_roof', 1520, 470, { solid: { x: 1496, y: 440, w: 48, h: 26 } }), ['Ivy waters her whole garden from this well.', 'The bucket has a painted daisy on it.']);
+
+  // The mill, its wheel in the stream, and a yard of sacks and troughs
+  props.push({ atlas: 'extra', frame: 'wheel1', x: 59 * T, y: 236, depth: 236, anim: ['wheel1', 'wheel2', 'wheel3', 'wheel4'] });
+  add(prop('extra', 'water_trough', 1660, 260, { solid: { x: 1636, y: 238, w: 48, h: 18 } }));
+  add(prop('extra', 'wheelbarrow', 1810, 282, { solid: { x: 1776, y: 258, w: 70, h: 20 } }), ['An old wheelbarrow, dusty with flour from years ago.']);
+
+  // The bridge rails
+  for (const tx of [58, 59]) {
+    props.push({ atlas: 'fence', frame: '1', x: tx * T + 16, y: 17 * T });
+    props.push({ atlas: 'fence', frame: '1', x: tx * T + 16, y: 20 * T });
+  }
+
+  // Rosa's house: a bench by her door, and a lamp she leaves on
+  add(prop('village', 'bench', 2112, 420), ["Rosa's porch bench. There is a teacup ring on the armrest."]);
+
+  // The lookout: a bench with the whole valley below
+  add(prop('village', 'bench', 2160, 150), ['From up here you can see the whole valley:', 'your farm, the square, and the mill wheel turning.'],
+    ['Rain drifts across the valley like a soft grey curtain.', 'Somewhere below, a lamp is already lit.']);
+  add(prop('village', 'bench', 2256, 150));
+  add(prop('decor', 'flower2', 2080, 140, { solid: undefined }));
+  add(prop('decor', 'flower3', 2310, 160, { solid: undefined }));
+
+  // Tobias's hut by the lake: his old boat shelter and a stack of logs
+  add(prop('extra', 'shelter', 2196, 1010, { solid: { x: 2166, y: 960, w: 60, h: 44 } }), ['Tobias\'s old boat sits under here, upside down. Someone has painted "Marigold" on the side.']);
+  add(prop('extra', 'logs', 2408, 1040, { solid: { x: 2386, y: 1010, w: 44, h: 24 } }));
+  props.push({ atlas: 'decor', frame: 'lily', x: 60 * T, y: 35 * T, flat: true });
+  props.push({ atlas: 'decor', frame: 'lily', x: 66 * T, y: 40 * T + 8, flat: true });
+  props.push({ atlas: 'decor', frame: 'lily', x: 59 * T + 16, y: 39 * T, flat: true });
+  add(prop('decor', 'reeds', 57 * T + 8, 41 * T, { solid: undefined }));
+  add(prop('decor', 'reeds', 69 * T + 4, 40 * T + 20, { solid: undefined }));
+  hotspots.push({ kind: 'note', rect: { x: 63 * T - 10, y: 37 * T, w: 30, h: 2 * T }, lines: ['The water is so still the clouds look like they are swimming.'],
+    rainLines: ['Raindrops make a thousand little rings across the lake.'] });
+
+  // The old orchard: rows of fruit trees, a bench and a wheelbarrow
+  for (const [i, oy] of [1260, 1356, 1452].entries())
+    for (let ox = 168 + (i % 2) * 40; ox < 700; ox += 96) {
+      if (ox > 350 && ox < 480) continue; // keep the middle aisle open
+      add(prop('decor', i === 1 ? 'small_tree' : 'round_tree', ox, oy));
+    }
+  add(prop('village', 'bench', 416, 1280), ['A bench under the apple trees, worn smooth by years of picnics.']);
+  add(prop('extra', 'wheelbarrow', 540, 1222, { solid: { x: 506, y: 1198, w: 70, h: 20 } }));
+  add(prop('extra', 'trough', 300, 1220, { solid: { x: 276, y: 1196, w: 48, h: 20 } }));
+
+  // Bluebell hollow: a quiet clearing deep in the woods
+  add(prop('decor', 'log', 42 * T, 38 * T + 4), ['Two sets of initials are carved into the log.', 'One of them is a B. The other has worn away.']);
+  add(prop('decor', 'stump', 39 * T + 8, 39 * T + 20));
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    add(prop('decor', ['flower1', 'flower3', 'flower2'][i % 3], 42 * T + Math.cos(a) * 130, 38 * T + Math.sin(a) * 60, { solid: undefined }));
+  }
+
+  // The bee meadow: the village hives among the wildflowers
+  add(prop('extra', 'hives', 20 * T + 16, 28 * T, { solid: { x: 20 * T + 16 - 60, y: 28 * T - 40, w: 120, h: 36 } }),
+    ['The village beehives, humming away.', 'A little sign: "Honey at Rosa\'s, when the bees allow."'],
+    ['The bees are tucked up inside today, waiting for the sun.']);
+  add(prop('extra', 'haystack', 24 * T, 31 * T, { solid: { x: 24 * T - 22, y: 31 * T - 26, w: 44, h: 22 } }));
+  add(prop('extra', 'sheaf', 17 * T, 31 * T + 8, { solid: { x: 17 * T - 10, y: 31 * T - 6, w: 20, h: 12 } }));
+  for (let i = 0; i < 26; i++) {
+    const fx = MEADOW.x * T + 20 + ((i * 97) % (MEADOW.w * T - 40)), fy = MEADOW.y * T + 30 + ((i * 53) % (MEADOW.h * T - 60));
+    if (Math.abs(fx - (20 * T + 16)) < 80 && Math.abs(fy - 27 * T) < 50) continue;
+    add(prop('decor', ['flower1', 'flower2', 'flower3', 'flower4'][i % 4], fx, fy, { solid: undefined }));
+  }
 
   // The pond
   add(prop('decor', 'reeds', POND.x * T + 8, (POND.y + 1) * T, { solid: undefined }));
@@ -150,7 +288,10 @@ export function buildOutdoors(): MapDef {
   // Trees: a forest wall around the edge, a grove in the south-east, a few around the farm
   const r = rng(7);
   const keepClear = [...PATHS.map((p) => grow(px(p), 40)), grow(px(FIELD), 72), grow(px(POND), 30),
-    { x: 150, y: 60, w: 260, h: 260 }, { x: 1120, y: 120, w: 400, h: 260 }, { x: 880, y: 760, w: 300, h: 400 }, FARMYARD];
+    { x: 150, y: 60, w: 260, h: 260 }, { x: 1120, y: 120, w: 400, h: 260 }, { x: 880, y: 760, w: 300, h: 400 }, FARMYARD,
+    ...Object.values(HOUSES).map((h) => ({ x: h.left - 30, y: h.top - 20, w: 196, h: 250 })),
+    { x: MILL.left - 60, y: 0, w: 280, h: 320 }, { x: 1470, y: 400, w: 120, h: 100 }, { x: 1560, y: 560, w: 240, h: 340 }, { x: 1090, y: 600, w: 420, h: 150 },
+    grow(px(RIVER), 24), grow(px(LAKE), 36), grow(px(ORCHARD), 16), grow(px(HOLLOW), 80), grow(px(MEADOW), 20), { x: 56 * T, y: 40 * T, w: 15 * T, h: 4 * T }, grow(px(LOOKOUT), 50), { x: 2140, y: 900, w: 300, h: 180 }];
   const blocked = (x: number, y: number) => keepClear.some((k) => x > k.x && x < k.x + k.w && y > k.y && y < k.y + k.h);
   const placed: Array<{ x: number; y: number }> = [];
   const tryTree = (x: number, y: number, frames: string[], minGap: number) => {
@@ -168,7 +309,12 @@ export function buildOutdoors(): MapDef {
     tryTree(W * T - 26 - r() * 16, y, ['pine', 'oak3', 'tall_tree'], 55);
   }
   const fz = px(FOREST);
-  for (let i = 0; i < 160; i++) tryTree(fz.x + r() * fz.w, fz.y + r() * fz.h, [...OAKS, 'pine', 'pine', 'tall_tree', 'round_tree'], 78);
+  for (let i = 0; i < 260; i++) tryTree(fz.x + r() * fz.w, fz.y + r() * fz.h, [...OAKS, 'pine', 'pine', 'tall_tree', 'round_tree'], 78);
+  // Woods east of the stream, around the lake path, and a few trees on the hill
+  for (let i = 0; i < 70; i++) tryTree(60 * T + r() * 15 * T, 19 * T + r() * 13 * T, [...OAKS, 'pine', 'round_tree'], 80);
+  for (let i = 0; i < 30; i++) tryTree(60 * T + r() * 15 * T, 6 * T + r() * 9 * T, ['small_tree', 'round_tree', 'oak2', 'pine'], 110);
+  for (let i = 0; i < 40; i++) tryTree(2 * T + r() * 24 * T, 36 * T + r() * 13 * T, ['pine', 'round_tree', 'oak1', 'oak3'], 80);
+  for (let i = 0; i < 30; i++) tryTree(57 * T + r() * 18 * T, 41 * T + r() * 8 * T, [...OAKS, 'pine'], 80);
   for (let i = 0; i < 40; i++) tryTree(60 + r() * 300, 27 * T + r() * 7 * T, ['pine', 'round_tree', 'small_tree', 'oak2'], 80);
   for (let i = 0; i < 30; i++) tryTree(13 * T + r() * 18 * T, 3 * T + r() * 4 * T, ['small_tree', 'round_tree', 'bush_round'], 110);
 
@@ -184,7 +330,9 @@ export function buildOutdoors(): MapDef {
   };
   decor(['mush1', 'mush2', 'mush3', 'mush4'], 40, fz);
   decor(['bush1', 'bush2', 'bush3', 'stump', 'log'], 16, fz, true);
-  decor(['flower1', 'flower2', 'flower3'], 90, { x: 64, y: 120, w: W * T - 128, h: 19 * T });
+  decor(['flower1', 'flower2', 'flower3'], 140, { x: 64, y: 120, w: W * T - 128, h: 19 * T });
+  decor(['flower1', 'flower2', 'flower3', 'flower4'], 30, px(ORCHARD));
+  decor(['bush1', 'bush2', 'bush3', 'stump'], 10, { x: 60 * T, y: 19 * T, w: 15 * T, h: 22 * T }, true);
   decor(['flower4', 'sunflower'], 10, { x: 64, y: 200, w: 26 * T, h: 16 * T });
   decor(['bush1', 'bush2', 'bush3'], 12, { x: 64, y: 120, w: W * T - 128, h: 19 * T }, true);
 
@@ -193,7 +341,7 @@ export function buildOutdoors(): MapDef {
   const forage: Array<{ x: number; y: number }> = [];
   const allSolids = [...solids, ...props.flatMap((p) => (p.solid ? [p.solid] : []))].map((r) => grow(r, 12));
   const isTree = (p: Prop) => p.atlas === 'decor' && /oak|pine|tree/.test(p.frame ?? '');
-  for (const zone of [FOREST, grow(POND, 3)])
+  for (const zone of [FOREST, grow(POND, 3), ORCHARD, grow(LAKE, 2)])
     for (let ty = Math.max(2, zone.y); ty < Math.min(H - 2, zone.y + zone.h); ty++)
       for (let tx = Math.max(2, zone.x); tx < Math.min(W - 2, zone.x + zone.w); tx++) {
         if (ground[ty]?.[tx] !== 'grass') continue;
@@ -207,7 +355,7 @@ export function buildOutdoors(): MapDef {
   return {
     id: 'outdoors', name: 'Meadowlight', w: W, h: H, outdoor: true, ground, props, hotspots, solids, forage,
     field: FIELD,
-    fireflies: [px(FOREST), grow(px(POND), 40)],
+    fireflies: [px(FOREST), grow(px(POND), 40), grow(px(LAKE), 40), px(ORCHARD)],
     musicZones: [{ rect: px(FOREST), music: 'woodland_fantasy' }],
     music: { clear: 'town_theme', rain: 'early_rain' },
   };
