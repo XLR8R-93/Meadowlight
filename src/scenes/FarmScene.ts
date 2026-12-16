@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { MAP_H, MAP_W, PLAYER_SPEED, REACH_TILES, SAVE_KEY, TILE, WELCOME_BACK_MINUTES, ZOOM } from '../config';
 import { CROPS, CROP_ORDER, CropId, cropStage } from '../data/crops';
 import { DialogSpec, EV } from '../events';
-import { GameState, load, newGame, plotKey, save } from '../state/GameState';
+import { GameState, Storage, browserStorage, load, newGame, plotKey, save } from '../state/GameState';
 import { dateLabel } from '../systems/calendar';
 import { FarmAction, actionFor, apply, buySeeds, getPlot, shipAll, sleep } from '../systems/farm';
 import { goals } from '../systems/journal';
@@ -33,13 +33,14 @@ export class FarmScene extends Phaser.Scene {
   private stuckFrames = 0;
   private dragAction?: FarmAction;
   private lastDragTile = '';
+  private store: Storage = browserStorage();
 
   constructor() {
     super('farm');
   }
 
   create() {
-    const loaded = load(window.localStorage, SAVE_KEY);
+    const loaded = load(this.store, SAVE_KEY);
     const awayMinutes = loaded ? (Date.now() - loaded.lastSavedAt) / 60000 : 0;
     this.state = loaded ?? newGame();
     this.registry.set('state', this.state);
@@ -484,7 +485,7 @@ export class FarmScene extends Phaser.Scene {
 
   private persist() {
     this.state.player = { x: Math.round(this.player.x), y: Math.round(this.player.y) };
-    save(this.state, window.localStorage, SAVE_KEY);
+    save(this.state, this.store, SAVE_KEY);
   }
 
   private changed() {

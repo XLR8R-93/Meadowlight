@@ -76,3 +76,17 @@ export function load(store: Storage, key: string): GameState | null {
     return null;
   }
 }
+
+/** localStorage when the browser allows it, otherwise an in-memory store so the game still runs. */
+export function browserStorage(): Storage {
+  try {
+    const ls = window.localStorage;
+    const probe = '__meadowlight_probe__';
+    ls.setItem(probe, '1');
+    ls.removeItem(probe);
+    return ls;
+  } catch {
+    const m = new Map<string, string>();
+    return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) };
+  }
+}
